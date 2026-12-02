@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDELINE GP — Brake Early, Win the Apex | 8 Cars · 6 Circuits · 24 Brake Trials</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b1220;height:100%;overflow:hidden;font-family:Verdana,Geneva,sans-serif}
+  #wrap{display:flex;align-items:center;justify-content:center;height:100vh;background:radial-gradient(1200px 600px at 50% 30%,#1c2f4d,#0b1220)}
+  canvas{display:block;width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9;background:#122036;box-shadow:0 18px 60px rgba(0,0,0,.55);border-radius:6px}
+  .sr{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720" aria-label="TIDELINE GP racing game"></canvas>
+</div>
+<p class="sr">TIDELINE GP: a harbor-at-dusk top-down grand prix. Eight cars with distinct handling and silhouettes,
+six memorable circuits, Grand Prix over three laps against eleven rubber-band rivals, Time Trial with a ghost,
+and twenty-four Brake Trials scored on early braking. Numbered brake boards 150, 100, 50 mark every braking zone;
+brake early, hit the apex, earn the bonus. Controls: W or Up accelerate, S or Down brake, A D or arrows steer,
+Space or Shift drift for boost, Enter confirm, P pause, R restart, M mute.</p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
