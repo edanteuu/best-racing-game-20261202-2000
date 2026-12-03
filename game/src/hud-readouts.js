@@ -1,7 +1,10 @@
 // hud-readouts.js — every readout lives at a screen edge, never on the road.
 // A full timing bar across the top (lap, position, gap, race time, last and
-// best lap, circuit name), a live standings tower on the right, sector
-// splits bottom-left, and speed with gear, boost and tyre wear bottom-right.
+// best lap, circuit name), a live standings tower on the right showing the
+// gap in seconds behind the leader for every car plus how close the whole
+// field is, sector splits bottom-left, and speed with gear, boost and tyre
+// wear bottom-right. Gaps are honest: total-progress difference divided by
+// a reference speed, the same maths the race director uses.
 
 import { formatGap, formatRaceTime } from './race-director.js';
 import { speedKmh, gearForSpeed } from './car-handling.js';
@@ -40,16 +43,37 @@ export function drawTimingBar(ctx, player, race, circuit, fieldSize, gapSeconds)
   ctx.fillText(circuit.name.toUpperCase(), 985, 30);
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 17px Verdana, sans-serif';
-  ctx.fillText(circuit.km + ' · ' + circuit.brakingZones.length + ' CORNERS · ' + circuit.weather.toUpperCase(), 985, 58);
+  ctx.fillText(circuit.km + ' · ' + circuit.corners.length + ' CORNERS · ' + circuit.weather.toUpperCase(), 985, 58);
+}
+
+export const GAP_REFERENCE_SPEED = 285;
+
+export function gapBehindLeaderSeconds(car, leader) {
+  if (!leader || car === leader) return 0;
+  if (car.finished && leader.finished) return Math.max(0, car.finishTime - leader.finishTime);
+  return Math.max(0, (leader.totalProgress - car.totalProgress) / GAP_REFERENCE_SPEED);
+}
+
+export function fieldSpreadSeconds(order) {
+  if (!order || order.length < 2) return 0;
+  return gapBehindLeaderSeconds(order[order.length - 1], order[0]);
+}
+
+export function formatStandingsGap(car, leader) {
+  if (car.position === 1) return 'LEADER';
+  if (car.eliminated) return 'OUT';
+  if (car.finished && leader.finished) return '+' + gapBehindLeaderSeconds(car, leader).toFixed(2) + 's';
+  return '+' + gapBehindLeaderSeconds(car, leader).toFixed(2) + 's';
 }
 
 export function drawStandingsTower(ctx, order, player, race) {
   const tx = W - 252, ty = 88, tw = 240;
   const rows = Math.min(9, order.length);
-  panel(ctx, tx, ty, tw, 34 + rows * 24 + 8, 10, 0.8);
+  const leader = order[0];
+  panel(ctx, tx, ty, tw, 34 + rows * 24 + 30, 10, 0.8);
   ctx.fillStyle = '#ffd9a5';
   ctx.font = '800 13px Verdana, sans-serif';
-  ctx.fillText('LIVE STANDINGS', tx + 12, ty + 22);
+  ctx.fillText('LIVE STANDINGS · GAP', tx + 12, ty + 22);
   const shown = order.slice(0, 8);
   if (!shown.includes(player) && order.length > 8) shown.push(player);
   shown.forEach((car, i) => {
@@ -61,12 +85,19 @@ export function drawStandingsTower(ctx, order, player, race) {
     ctx.font = '700 14px Verdana, sans-serif';
     ctx.fillText(car.position + '  ' + short, tx + 32, y);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#cfe3ff';
-    ctx.font = '600 12px Verdana, sans-serif';
-    const note = car.finished ? 'FINISH' : car.eliminated ? 'OUT' : (i === 0 && car.position === 1 ? 'LEADER' : 'LAP ' + Math.min(car.lap, race.totalLaps));
-    ctx.fillText(note, tx + tw - 12, y);
+    ctx.fillStyle = car.position === 1 ? '#8dff9a' : '#9be7ff';
+    ctx.font = '700 13px Verdana, sans-serif';
+    const note = car.finished && car.position > 1 && leader.finished ? formatStandingsGap(car, leader) : formatStandingsGap(car, leader);
+    ctx.fillText(car.eliminated ? 'OUT' : note, tx + tw - 12, y);
     ctx.textAlign = 'left';
   });
+  const spreadY = ty + 46 + rows * 24 + 4;
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = '800 14px Verdana, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(order.length + ' CARS WITHIN ' + fieldSpreadSeconds(order).toFixed(1) + 's', tx + tw / 2, spreadY);
+  ctx.textAlign = 'left';
+  void race;
 }
 
 export function drawSectorPanel(ctx, player, circuit) {
@@ -131,9 +162,14 @@ export function drawSpeedReadout(ctx, car) {
   ctx.fillStyle = car.tyreWear > 0.7 ? '#e8443a' : car.tyreWear > 0.4 ? '#ffb35c' : '#8dff9a';
   ctx.fillRect(bx + 150, H - 34, 66 * (1 - car.tyreWear), 9);
   if (car.slipstream > 0.25) {
-    ctx.fillStyle = '#9be7ff';
+    ctx.save();
     ctx.font = '800 15px Verdana, sans-serif';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(8,14,28,0.85)';
+    ctx.strokeText('SLIPSTREAM!', bx, H - 138);
+    ctx.fillStyle = '#9be7ff';
     ctx.fillText('SLIPSTREAM!', bx, H - 138);
+    ctx.restore();
   }
 }
 
@@ -168,19 +204,19 @@ export function drawApexPopups(ctx, popups, raceTime, view) {
     ctx.textAlign = 'center';
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(8,14,28,0.85)';
-    ctx.strokeText(p.text, sx, sy - age * 40);
+    ctx.strokeText(p.text, sx, sy - 58 - age * 36);
     ctx.fillStyle = '#8dff9a';
-    ctx.fillText(p.text, sx, sy - age * 40);
+    ctx.fillText(p.text, sx, sy - 58 - age * 36);
     ctx.restore();
   }
   ctx.textAlign = 'left';
 }
 
-export function drawCentreBanner(ctx, title, subtitle, topY) {
+export function drawCentreBanner(ctx, title, subtitle, topY, size) {
   const ty = topY || 150;
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.font = '800 54px Verdana, sans-serif';
+  ctx.font = '800 ' + (size || 54) + 'px Verdana, sans-serif';
   ctx.lineWidth = 9;
   ctx.strokeStyle = 'rgba(8,14,28,0.8)';
   ctx.strokeText(title, 640, ty);
@@ -193,6 +229,36 @@ export function drawCentreBanner(ctx, title, subtitle, topY) {
     ctx.fillStyle = '#ffd9a5';
     ctx.fillText(subtitle, 640, ty + 38);
   }
+  ctx.restore();
+  ctx.textAlign = 'left';
+}
+
+export function drawFinishStrip(ctx, order, awardedPoints, player, photoFinish) {
+  const top = order.slice(0, 5);
+  const leader = order[0];
+  // Sit between the sector panel and the speed readout so the strip
+  // never covers either panel.
+  const sx = 272, sy = H - 122, sw = 696, sh = 108;
+  panel(ctx, sx, sy, sw, sh, 12, 0.9);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 23px Verdana, sans-serif';
+  ctx.fillText(photoFinish ? 'PHOTO FINISH! · TOP 5 · CUP POINTS' : (player.position === 1 ? 'FINISH — VICTORY! · TOP 5 · CUP POINTS' : 'FINISH — P' + player.position + ' · TOP 5 · CUP POINTS'), sx + sw / 2, sy + 30);
+  top.forEach((car, i) => {
+    const cx = sx + 76 + i * 136;
+    const pts = awardedPoints && awardedPoints[i] ? awardedPoints[i].points : 0;
+    ctx.fillStyle = car.def.color;
+    ctx.fillRect(cx - 34, sy + 42, 12, 12);
+    ctx.fillStyle = car.isPlayer ? '#ffe14d' : '#e8eef7';
+    ctx.font = '800 15px Verdana, sans-serif';
+    ctx.fillText((i + 1) + ' ' + (car.isPlayer ? 'YOU' : car.name.split(' · ')[0].toUpperCase()), cx + 8, sy + 53);
+    ctx.fillStyle = '#9be7ff';
+    ctx.font = '700 13px Verdana, sans-serif';
+    ctx.fillText(formatStandingsGap(car, leader), cx, sy + 73);
+    ctx.fillStyle = '#8dff9a';
+    ctx.fillText('+' + pts + ' pts', cx, sy + 92);
+  });
   ctx.restore();
   ctx.textAlign = 'left';
 }
