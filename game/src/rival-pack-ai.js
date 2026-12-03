@@ -6,7 +6,23 @@ import { pointAtLateral, racingLineLateral, trackProgressAt, TRACK_WIDTH } from 
 
 export const RIVAL_NAMES = ['Vex', 'Marina', 'Kite', 'Bors', 'Lumen', 'Tack', 'Sable', 'Odo', 'Pru', 'Hale', 'Ines', 'Rook', 'Tide', 'Moss', 'Fenn'];
 
+export const RIVAL_TENDENCIES = [
+  { tendency: 'brakes late', counter: 'let him run wide, cut back inside' },
+  { tendency: 'defends inside', counter: 'feint inside, pass round the outside' },
+  { tendency: 'strong on exits', counter: 'brake earlier, win the apex instead' },
+  { tendency: 'drifts the hairpins', counter: 'stay tidy — his slide costs him the exit' },
+  { tendency: 'brakes early', counter: 'out-brake him at the 50 board' },
+  { tendency: 'weaves on straights', counter: 'hold your line, take the slipstream' },
+  { tendency: 'hugs the kerbs', counter: 'leave room, beat him on the straight' },
+  { tendency: 'fades late-race', counter: 'pressure him — his tyres go first' },
+];
+
+export function rivalTendency(driver) {
+  return RIVAL_TENDENCIES[(driver ? driver.index : 0) % RIVAL_TENDENCIES.length];
+}
+
 export function makeRivalDriver(index, skill) {
+  const profile = RIVAL_TENDENCIES[index % RIVAL_TENDENCIES.length];
   return {
     index,
     skill: skill != null ? skill : 0.86 + (index % 5) * 0.035,
@@ -15,17 +31,40 @@ export function makeRivalDriver(index, skill) {
     mistakeTimer: 4 + (index * 1.7) % 9,
     wobble: 0,
     targetLateral: 0,
+    tendency: profile.tendency,
+    counter: profile.counter,
   };
 }
 
-export function updateRubberBandGap(driver, gapSeconds, dt) {
+export function updateRubberBandGap(driver, gapSeconds, dt, tight) {
   // Positive gap = rival is ahead of the player. Behind rivals get help,
   // runaway leaders ease off: the field breathes around the player.
+  // Sprint mode pulls the band tighter so one lap ends in a photo finish.
   let factor = 1;
-  if (gapSeconds < -1.2) factor = 1 + Math.min(0.16, (-gapSeconds - 1.2) * 0.028);
-  else if (gapSeconds > 2.2) factor = 1 - Math.min(0.12, (gapSeconds - 2.2) * 0.02);
+  const slack = tight ? 0.55 : 1.2;
+  const helpRate = tight ? 0.05 : 0.028;
+  const helpCap = tight ? 0.22 : 0.16;
+  if (gapSeconds < -slack) factor = 1 + Math.min(helpCap, (-gapSeconds - slack) * helpRate);
+  else if (gapSeconds > (tight ? 1.1 : 2.2)) factor = 1 - Math.min(tight ? 0.18 : 0.12, (gapSeconds - (tight ? 1.1 : 2.2)) * (tight ? 0.04 : 0.02));
   driver.rubberFactor = factor;
   return factor;
+}
+
+export function nearestRivalAhead(player, rivals) {
+  let best = null, bestDist = Infinity;
+  for (const rival of rivals) {
+    if (rival.x > 90000 || rival.eliminated) continue;
+    const dist = rival.totalProgress - player.totalProgress;
+    if (dist > 0 && dist < bestDist) { bestDist = dist; best = rival; }
+  }
+  if (!best) {
+    for (const rival of rivals) {
+      if (rival.x > 90000 || rival.eliminated) continue;
+      const dist = Math.abs(rival.totalProgress - player.totalProgress);
+      if (dist < bestDist) { bestDist = dist; best = rival; }
+    }
+  }
+  return best;
 }
 
 export function chooseRacingLine(driver, circuit, car, traffic, dt) {
@@ -62,9 +101,9 @@ export function slipstreamFactor(car, traffic) {
   return best;
 }
 
-export function rivalInput(driver, circuit, car, traffic, playerProgress, dt, rng) {
+export function rivalInput(driver, circuit, car, traffic, playerProgress, dt, rng, tightRubber) {
   const gapSeconds = (car.totalProgress - playerProgress) / Math.max(60, Math.abs(car.speed) || 120);
-  const rubber = updateRubberBandGap(driver, gapSeconds, dt);
+  const rubber = updateRubberBandGap(driver, gapSeconds, dt, tightRubber);
   const targetLat = chooseRacingLine(driver, circuit, car, traffic, dt);
 
   const lookAhead = 70 + Math.abs(car.speed) * 0.55;
