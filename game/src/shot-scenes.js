@@ -1,10 +1,12 @@
 // shot-scenes.js — deterministic staged scenes for the entry screenshots.
-// Cover: the whole rainy Causeway in one frame, pack fighting mid-race.
-// Garage: twelve silhouettes and nine circuit shapes. Drift: a zoomed
-// full-lock slide on the Salt Spiral at dawn. Finish: night victory at
-// the Lantern Market with the full 16-car results table.
+// Cover: a zoomed noon battle at the Gantry Hairpin, six cars nose-to-tail
+// with name tags, drift smoke, brake discs and the finish gantry ahead.
+// Start: the full 16-car grid under three red lights. Garage: twelve
+// silhouettes and twelve circuit shapes. Finish: the player crosses the
+// line under the gantry with a compact top-5 strip and the pack behind.
 
-import { pointAtLateral } from './track-geometry.js';
+import { pointAtLateral, trackProgressAt } from './track-geometry.js';
+import { GAP_REFERENCE_SPEED } from './hud-readouts.js';
 
 export function parseShotRequest(search) {
   const params = new URLSearchParams(search || '');
@@ -22,57 +24,150 @@ function placeOnTrack(car, circuit, s, lateral, speed) {
   car.lateral = lateral;
 }
 
-function spreadField(game, baseS, playerPosition, lap) {
+function finalHairpinZone(circuit) {
+  let best = circuit.brakingZones[0] || { apexS: circuit.length - 320, number: 6, name: 'Gantry Hairpin' };
+  for (const zone of circuit.brakingZones) {
+    if (zone.apexS > best.apexS) best = zone;
+  }
+  return best;
+}
+
+function stageBattleField(game, leaderS, lap, playerPosition) {
   const circuit = game.circuit;
-  const gaps = [0, 64, 128, 198, 272, 352, 436, 526, 622, 724, 832, 946, 1066, 1192, 1324, 1462];
-  const cars = [game.player, ...game.rivals];
-  const order = cars.slice();
-  // player sits at playerPosition; rivals fill the rest by gap order
-  const rivalsByGap = game.rivals.slice();
-  let ri = 0;
-  order.forEach((car, idx) => {
+  // Standings gaps: the whole 16-car field inside 2.4s, carried by
+  // totalProgress so the tower reads +0.18s steps. The cars themselves
+  // sit in a clean two-lane pack with 76-96 units between consecutive
+  // cars (a car body is ~84 units long), so no bodies intersect even
+  // where the hairpin compresses the field; P14 holds the south lane
+  // with P13 so the buggy clears the Gantry Bend boards, and P16 is
+  // staged far enough back to sit off-frame on the north leg.
+  const gapSeconds = [0, 0.18, 0.36, 0.54, 0.71, 0.89, 1.06, 1.22, 1.38, 1.53, 1.68, 1.82, 1.96, 2.1, 2.25, 2.4];
+  const physicalSteps = [84, 84, 84, 84, 84, 84, 84, 76, 84, 84, 84, 84, 84, 84, 388];
+  const laterals = [-28, 28, -28, 28, -28, 28, -28, 28, -28, 28, -28, 28, -28, -28, 28, -28];
+  const slotS = [leaderS];
+  for (let i = 1; i < 16; i++) slotS.push(slotS[i - 1] - physicalSteps[i - 1]);
+  const rivalsInOrder = game.rivals.slice();
+  for (let idx = 0; idx < 16; idx++) {
     const pos = idx + 1;
-    const gap = gaps[idx] || idx * 60;
-    const s = baseS - gap;
-    const lat = ((idx * 37) % 3 - 1) * 24;
-    placeOnTrack(car, circuit, s, lat, 300 - idx * 2);
-    car.lap = lap;
-    car.position = pos;
-    car.totalProgress = circuit.length * (lap - 1) + ((s % circuit.length) + circuit.length) % circuit.length + (s < 0 ? -circuit.length : 0);
-    car.lastLap = 58.2 + idx * 0.4;
-    car.bestLap = 57.9 + idx * 0.35;
-    car.sectorTimes = [18.4 + idx * 0.1, 19.8, 19.6];
-    car.bestSectors = [18.2, 19.5, 19.3];
-    car.sector = 1;
-    void rivalsByGap; void ri;
-  });
-  // move player to requested position by swapping progress with that slot
-  const target = order[playerPosition - 1];
-  if (target && target !== game.player) {
-    const tmp = { x: game.player.x, y: game.player.y, angle: game.player.angle, totalProgress: game.player.totalProgress, progress: game.player.progress };
-    game.player.x = target.x; game.player.y = target.y; game.player.angle = target.angle;
-    game.player.totalProgress = target.totalProgress; game.player.progress = target.progress;
-    target.x = tmp.x; target.y = tmp.y; target.angle = tmp.angle;
-    target.totalProgress = tmp.totalProgress; target.progress = tmp.progress;
-    game.player.position = playerPosition;
-    target.position = 1;
+    const occupant = pos === playerPosition ? game.player : rivalsInOrder.shift();
+    const speed = pos === playerPosition ? 339 : 336 - idx * 2;
+    placeOnTrack(occupant, circuit, slotS[idx], laterals[idx], speed);
+    occupant.lap = lap;
+    occupant.position = pos;
+    occupant.totalProgress = circuit.length * (lap - 1) + leaderS - gapSeconds[idx] * GAP_REFERENCE_SPEED;
+    occupant.lastLap = 57.6 + idx * 0.18;
+    occupant.bestLap = 57.2 + idx * 0.15;
+    occupant.sectorTimes = [18.4, 19.8, 19.6];
+    occupant.bestSectors = [18.2, 19.5, 19.3];
+    occupant.sector = 2;
+  }
+}
+
+function addDriftSmokeArc(game, circuit, s, lateral) {
+  // Smoke trails behind the player along the road, the rear stepping
+  // out toward the outside kerb; puffs stay modest so the arc reads
+  // as a clean ribbon behind the car instead of a blob over the pack.
+  for (let i = 0; i < 27; i++) {
+    const back = 8 + i * 4.2;
+    const lat = lateral - i * 0.55 + Math.sin(i * 0.7) * 2.5;
+    const p = pointAtLateral(circuit, s - back, lat);
+    game.effects.smoke.push({
+      x: p.x, y: p.y, vx: 0, vy: 0,
+      life: i * 0.016, maxLife: 1.0, size: 5.5 + i * 0.32,
+    });
+    if (i % 2 === 0) {
+      const m = pointAtLateral(circuit, s - back * 0.9, lateral - 6);
+      game.effects.marks.push({ x: m.x, y: m.y, life: i * 0.02, maxLife: 6 });
+    }
+  }
+  // Scrape sparks burst from the front-outside corner at the kerb and
+  // stream backward along the tangent.
+  const origin = pointAtLateral(circuit, s + 14, lateral - 22);
+  const a = origin.angle;
+  for (let i = 0; i < 20; i++) {
+    const backSpeed = 110 + i * 7;
+    game.effects.sparks.push({
+      x: origin.x + Math.sin(i * 2.1) * 4,
+      y: origin.y + Math.cos(i * 1.7) * 4,
+      vx: -Math.cos(a) * backSpeed + Math.sin(a) * 30 + Math.sin(i * 2.3) * 18,
+      vy: -Math.sin(a) * backSpeed - Math.cos(a) * 30 + Math.cos(i * 1.9) * 18,
+      life: i * 0.008, maxLife: 0.5,
+    });
   }
 }
 
 export function stageCoverScene(game) {
   const circuit = game.circuit;
-  const baseS = circuit.length - 320;
-  spreadField(game, baseS, 4, 2);
+  const hairpin = finalHairpinZone(circuit);
+  const leaderS = hairpin.apexS + 194;
+  stageBattleField(game, leaderS, 2, 3);
   const player = game.player;
-  player.driftCharge = 0.42;
-  player.tyreWear = 0.3;
-  player.apexBonuses = 3;
+  const playerS = leaderS - 168;
+  player.angle += 0.31; // ~18 degrees of slip, mid-drift at the apex
+  player.drifting = true;
+  player.scraping = true;
+  player.driftCharge = 0.86;
+  player.boostTime = 0;
+  player.tyreWear = 0.32;
+  player.apexBonuses = 4;
   player.slipstream = 0.6;
+  addDriftSmokeArc(game, circuit, playerS, -28);
   game.race.time = 96.4;
-  game.race.popups = [{ text: 'APEX +0.3s', t: 96.15, x: player.x, y: player.y }];
-  game.shotGap = 0.42;
+  // The APEX popup anchors on the infield north of the pack so its
+  // text floats clear above the cars and name tags.
+  const popupAnchor = pointAtLateral(circuit, playerS + 30, 95);
+  game.race.popups = [{ text: 'APEX +0.3s', t: 96.25, x: popupAnchor.x, y: popupAnchor.y }];
+  game.race.brakeBanner = { text: 'BRAKED AT 100 → APEX +0.3s · BOOST BANKED', t: 96.2, board: 100 };
+  game.shotGap = 0.36;
   game.banner = null;
-  game.viewFocus = null; game.viewZoom = 1;
+  // Frame the whole battle: gantry at the left edge, the pack and the
+  // hairpin 150/100/50 discs clear of the right-hand panels.
+  const anchor = trackProgressAt(circuit, hairpin.apexS - 640);
+  game.viewFocus = { x: anchor.x - 503.5, y: anchor.y + 16.5 };
+  game.viewZoom = 1.516;
+}
+
+export function stageStartScene(game) {
+  const circuit = game.circuit;
+  const cars = [game.player, ...game.rivals];
+  cars.forEach((car, i) => {
+    const row = Math.floor(i / 2), col = i % 2;
+    // Rows sit 140 units apart in lanes 62 units wide so no bodies
+    // touch even where the grid wraps the hairpin exit curve; the
+    // standings gaps keep the tighter 96-unit grid measure.
+    const s = circuit.length - 46 - row * 140 - col * 10;
+    placeOnTrack(car, circuit, s, col === 0 ? -31 : 31, 0);
+    car.vx = 0; car.vy = 0; car.speed = 0;
+    car.lap = 1;
+    car.position = i + 1;
+    car.totalProgress = -46 - row * 96 - col * 12;
+    car.lastLap = 0; car.bestLap = Infinity;
+    car.sectorTimes = [0, 0, 0];
+    car.bestSectors = [Infinity, Infinity, Infinity];
+    car.sector = 0;
+    car.apexBonuses = 0;
+    car.tyreWear = 0;
+  });
+  // Player starts fifth: swap grid slots with the car placed there.
+  const slotFive = cars[4];
+  if (slotFive && slotFive !== game.player) {
+    const keep = { x: game.player.x, y: game.player.y, angle: game.player.angle, progress: game.player.progress, totalProgress: game.player.totalProgress, lateral: game.player.lateral };
+    game.player.x = slotFive.x; game.player.y = slotFive.y; game.player.angle = slotFive.angle;
+    game.player.progress = slotFive.progress; game.player.totalProgress = slotFive.totalProgress; game.player.lateral = slotFive.lateral;
+    slotFive.x = keep.x; slotFive.y = keep.y; slotFive.angle = keep.angle;
+    slotFive.progress = keep.progress; slotFive.totalProgress = keep.totalProgress; slotFive.lateral = keep.lateral;
+    game.player.position = 5;
+    slotFive.position = 1;
+  }
+  game.race.time = 0;
+  game.race.started = false;
+  game.countdown = 1.2;
+  game.countdownStage = 3;
+  game.shotGap = 0.58;
+  game.banner = { title: 'ROUND 7 · ' + circuit.name.toUpperCase() + ' · 3 LAPS', subtitle: null, topY: 104, size: 25 };
+  const anchor = trackProgressAt(circuit, circuit.length - 430);
+  game.viewFocus = { x: anchor.x + 154.6, y: anchor.y - 12.4 };
+  game.viewZoom = 1.61;
 }
 
 export function stageGarageScene(game) {
@@ -81,74 +176,44 @@ export function stageGarageScene(game) {
   game.viewFocus = null; game.viewZoom = 1;
 }
 
-export function stageDriftScene(game) {
-  const circuit = game.circuit;
-  const zone = circuit.brakingZones[1] || circuit.brakingZones[0] || { apexS: circuit.length * 0.35 };
-  const baseS = zone.apexS - 26;
-  const player = game.player;
-  placeOnTrack(player, circuit, baseS, 8, 268);
-  player.angle += 0.52;
-  player.drifting = true; player.driftCharge = 0.86; player.boostTime = 0;
-  player.scraping = true; player.lap = 2; player.position = 3;
-  player.totalProgress = circuit.length + baseS;
-  player.lastLap = 59.1; player.bestLap = 58.4;
-  player.sectorTimes = [18.9, 20.1, 0]; player.bestSectors = [18.6, 19.9, 19.4]; player.sector = 1;
-  player.tyreWear = 0.45; player.apexBonuses = 2;
-  game.rivals.forEach((car, i) => {
-    placeOnTrack(car, circuit, baseS + 110 + i * 96, (i % 3 - 1) * 24, 252 - i * 3);
-    car.lap = 2; car.position = i < 2 ? i + 1 : i + 2;
-    car.totalProgress = circuit.length + baseS + 110 + i * 96;
-    car.lastLap = 58.8 + i * 0.3; car.bestLap = 58.2 + i * 0.3;
-  });
-  for (let i = 0; i < 56; i++) {
-    const back = i * 6.5;
-    const curve = Math.sin(i * 0.09) * 46 + i * 0.9;
-    const px = -Math.sin(player.angle), py = Math.cos(player.angle);
-    game.effects.smoke.push({
-      x: player.x - Math.cos(player.angle) * back + px * curve + Math.sin(i * 1.7) * 7,
-      y: player.y - Math.sin(player.angle) * back + py * curve + Math.cos(i * 1.3) * 7,
-      vx: 0, vy: 0, life: i * 0.011, maxLife: 1.15, size: 8 + i * 0.6,
-    });
-    game.effects.marks.push({
-      x: player.x - Math.cos(player.angle) * back * 0.8 + px * curve * 0.5,
-      y: player.y - Math.sin(player.angle) * back * 0.8 + py * curve * 0.5,
-      life: i * 0.02, maxLife: 6,
-    });
-  }
-  for (let i = 0; i < 40; i++) {
-    game.effects.sparks.push({
-      x: player.x + Math.cos(player.angle) * 16 - i * 3.1 + Math.sin(i * 2.3) * 6,
-      y: player.y + Math.sin(player.angle) * 16 + Math.cos(i * 1.9) * 9,
-      vx: -90 - i * 4, vy: 55 - i * 2.5, life: i * 0.006, maxLife: 0.55,
-    });
-  }
-  game.race.time = 118.7;
-  game.shotGap = 0.87;
-  game.viewFocus = { x: player.x, y: player.y };
-  game.viewZoom = 2.1;
-}
-
 export function stageFinishScene(game) {
   const circuit = game.circuit;
   const player = game.player;
-  placeOnTrack(player, circuit, 70, -8, 292);
-  player.lap = 3; player.position = 1; player.finished = true; player.finishTime = 178.4;
-  player.bestLap = 57.9; player.lastLap = 59.2; player.apexBonuses = 5;
+  // The player has just crossed under the gantry; the first eight
+  // rivals stream in behind in clean two-lane spacing while the rest
+  // of the field is still on the north leg, off-frame. Standings gaps
+  // ride on totalProgress, so the tower and results strip keep their
+  // +0.42s steps.
+  placeOnTrack(player, circuit, 22, -6, 318);
+  player.lap = 3; player.position = 1; player.finished = true; player.finishTime = 176.8;
+  player.bestLap = 57.2; player.lastLap = 58.1; player.apexBonuses = 6;
   player.sectorTimes = [18.2, 19.5, 19.3]; player.bestSectors = [18.2, 19.5, 19.3]; player.sector = 2;
-  player.totalProgress = circuit.length * 3 + 26;
+  player.tyreWear = 0.48;
+  player.totalProgress = circuit.length * 3 + 22;
+  const backGaps = [0.42, 0.9, 1.35, 1.8, 2.2, 2.6, 3.0, 3.4, 3.8, 4.2, 4.6, 5.0, 5.4, 5.8, 6.2];
+  const physicalBacks = [95, 215, 335, 455, 575, 695, 815, 935, 1900, 2050, 2200, 2350, 2500, 2650, 2800];
   game.rivals.forEach((car, i) => {
-    const back = 64 + i * 44;
-    placeOnTrack(car, circuit, -back, (i % 3 - 1) * 24, 284 - i * 3);
+    placeOnTrack(car, circuit, 22 - physicalBacks[i], i % 2 === 0 ? -24 : 18, 310 - i * 3);
     car.lap = 3; car.position = i + 2;
-    car.totalProgress = circuit.length * 3 - back;
-    car.bestLap = 58.6 + i * 0.55;
-    car.lastLap = 59.4 + i * 0.5;
+    car.totalProgress = circuit.length * 3 + 22 - backGaps[i] * GAP_REFERENCE_SPEED;
+    car.bestLap = 57.8 + i * 0.4;
+    car.lastLap = 58.4 + i * 0.35;
+    car.finished = false;
+    car.finishTime = 0;
   });
-  game.race.time = 178.4;
+  game.race.time = 176.8;
   game.race.finished = true;
   game.showResults = true;
+  game.compactResults = true;
+  game.finishFlag = true;
+  game.photoFinish = false;
   game.resultsOrder = [player, ...game.rivals];
-  game.viewFocus = null; game.viewZoom = 1;
+  game.shotGap = 0;
+  // Centre on the finish straight with the hairpin and grandstands
+  // filling the frame; only the hairpin brake discs are prominent.
+  const anchor = trackProgressAt(circuit, 150);
+  game.viewFocus = { x: anchor.x + 466.4, y: anchor.y + 267.3 };
+  game.viewZoom = 1.705;
 }
 
 export function stageShotScene(game, request, helpers) {
@@ -156,29 +221,28 @@ export function stageShotScene(game, request, helpers) {
   game.screen = 'race';
   game.mode = 'grandprix';
   if (request.shot === 'cover') {
-    game.circuitIndex = 1; // Causeway Nine, rain
-    game.circuit = helpers.makeCircuit(1);
-    game.carIndex = 2;
+    game.circuitIndex = 9; // Gantry Dunes, noon
+    game.circuit = helpers.makeCircuit(9);
+    game.carIndex = 2; // Canopy GT, the apex car
     helpers.buildField();
     game.race.started = true;
     stageCoverScene(game);
+  } else if (request.shot === 'start') {
+    game.circuitIndex = 9;
+    game.circuit = helpers.makeCircuit(9);
+    game.carIndex = 2;
+    helpers.buildField();
+    stageStartScene(game);
   } else if (request.shot === 'garage') {
-    game.circuitIndex = 1;
-    game.circuit = helpers.makeCircuit(1);
+    game.circuitIndex = 9;
+    game.circuit = helpers.makeCircuit(9);
     game.carIndex = 2;
     helpers.buildField();
     stageGarageScene(game);
-  } else if (request.shot === 'drift') {
-    game.circuitIndex = 2; // Salt Spiral, dawn
-    game.circuit = helpers.makeCircuit(2);
-    game.carIndex = 1; // Finback, the drifter
-    helpers.buildField();
-    game.race.started = true;
-    stageDriftScene(game);
   } else if (request.shot === 'finish') {
-    game.circuitIndex = 6; // Lantern Market, night
-    game.circuit = helpers.makeCircuit(6);
-    game.carIndex = 11; // Lantern Racer
+    game.circuitIndex = 9;
+    game.circuit = helpers.makeCircuit(9);
+    game.carIndex = 2;
     helpers.buildField();
     game.race.started = true;
     stageFinishScene(game);
