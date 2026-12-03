@@ -1,10 +1,11 @@
-// braking-trials.js — thirty-six short challenges about one skill:
+// braking-trials.js — forty-eight short challenges about one skill:
 // braking early. Boards read 150, 100, 50; stop in the box, clip the apex
-// inside the target window, save a late brake, or drift to a stop — six
-// trial kinds across six tiers from gentle to brutal.
+// inside the target window, save a late brake, drift to a stop, hold a
+// snow apex or splash the ford — eight trial kinds across six tiers from
+// gentle to brutal: 8 kinds x 6 tiers = 48 trials.
 
-export const TRIAL_KINDS = ['stop-box', 'apex-window', 'late-save', 'drift-stop', 'wet-apex', 'night-stop'];
-export const TRIAL_COUNT = 36;
+export const TRIAL_KINDS = ['stop-box', 'apex-window', 'late-save', 'drift-stop', 'wet-apex', 'night-stop', 'snow-apex', 'ford-splash'];
+export const TRIAL_COUNT = 48;
 
 export function buildBrakeTrials(circuit) {
   const trials = [];
@@ -12,7 +13,7 @@ export function buildBrakeTrials(circuit) {
   for (let i = 0; i < TRIAL_COUNT; i++) {
     const zone = zones[i % zones.length];
     const kind = TRIAL_KINDS[i % TRIAL_KINDS.length];
-    const tier = Math.floor(i / 6); // 0 gentle .. 5 brutal
+    const tier = Math.floor(i / 8); // 0 gentle .. 5 brutal (8 kinds per tier)
     trials.push({
       number: i + 1,
       kind,
@@ -33,6 +34,7 @@ function trialTitle(kind, n) {
     'stop-box': 'Stop in the Box', 'apex-window': 'Apex Window',
     'late-save': 'Late Save', 'drift-stop': 'Drift and Stop',
     'wet-apex': 'Wet Apex', 'night-stop': 'Night Stop',
+    'snow-apex': 'Snow Apex', 'ford-splash': 'Ford Splash',
   };
   return 'Trial ' + n + ' — ' + names[kind];
 }
@@ -45,6 +47,8 @@ function trialHint(kind) {
     'drift-stop': 'Drift the bend, then stop on the line. Style counts.',
     'wet-apex': 'Rain grip: brake a full board earlier than dry.',
     'night-stop': 'Headlights only: read the boards, trust the glow.',
+    'snow-apex': 'Snow grip 0.74: brake at 150, feather the apex, no heroics.',
+    'ford-splash': 'Splash the ford at target speed — lift early, ride the water.',
   };
   return hints[kind];
 }
@@ -63,7 +67,7 @@ export function scoreTrialMoment(run, car, circuit) {
   if (car.drifting) run.drifted = true;
   if (run.brakedAt == null && speed > 40) run._seenSpeed = speed;
 
-  if (trial.kind === 'apex-window' || trial.kind === 'late-save' || trial.kind === 'wet-apex') {
+  if (trial.kind === 'apex-window' || trial.kind === 'late-save' || trial.kind === 'wet-apex' || trial.kind === 'snow-apex' || trial.kind === 'ford-splash') {
     if (Math.abs(d) < 20 && run.apexSpeed == null) {
       run.apexSpeed = speed;
       const err = Math.abs(speed - trial.targetSpeed);
