@@ -70,7 +70,7 @@ function rotateToward(current, target, maxStep) {
 
 export function gearForSpeed(kmh) {
   if (kmh <= 0) return 'N';
-  return String(Math.min(7, 1 + Math.floor(kmh / 38)));
+  return String(Math.min(7, 1 + Math.floor(kmh / 44)));
 }
 
 export function tyreGripFactor(car) {
