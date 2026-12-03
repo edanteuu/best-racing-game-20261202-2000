@@ -1,10 +1,10 @@
-// rival-pack-ai.js — eleven rivals that keep the field close all race.
-// Rubber-band pacing, racing-line choice and slipstream drafting mean the
-// pack stays within a second or two: every corner is a fight, none is lost.
+// rival-pack-ai.js — fifteen rivals that keep the 16-car field close all
+// race. Rubber-band pacing, racing-line choice and slipstream drafting
+// mean the pack stays within a second or two: every corner is a fight.
 
 import { pointAtLateral, racingLineLateral, trackProgressAt, TRACK_WIDTH } from './track-geometry.js';
 
-export const RIVAL_NAMES = ['Vex', 'Marina', 'Kite', 'Bors', 'Lumen', 'Tack', 'Sable', 'Odo', 'Pru', 'Hale', 'Ines'];
+export const RIVAL_NAMES = ['Vex', 'Marina', 'Kite', 'Bors', 'Lumen', 'Tack', 'Sable', 'Odo', 'Pru', 'Hale', 'Ines', 'Rook', 'Tide', 'Moss', 'Fenn'];
 
 export function makeRivalDriver(index, skill) {
   return {
