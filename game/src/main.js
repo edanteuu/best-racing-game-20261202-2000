@@ -1,8 +1,10 @@
 // main.js — TIDELINE GP boot, screens and the race loop.
-// Twelve cars, nine circuits, sixteen-racer packs, five modes: Grand
-// Prix, Time Trial ghost, 36 Brake Trials, Elimination and Drift Attack.
-// The whole circuit fits the frame so its shape reads in one screenshot;
-// the timing bar, standings tower and sector splits keep the race legible.
+// Twelve cars, twelve circuits, 72 named corners, sixteen-racer packs,
+// six modes: Grand Prix, Sprint photo-finish, Time Trial ghost, 48 Brake
+// Trials, Elimination and Drift Attack. A battle camera can zoom to the
+// fight while the minimap keeps the whole circuit shape on screen; the
+// timing bar, gap standings, corner callouts and rival intel keep the
+// race legible without covering the road.
 
 import {
   makeCircuit, circuitCount, nearestTrackPoint, surfaceAtPoint, pointAtLateral,
@@ -10,7 +12,7 @@ import {
 } from './track-geometry.js';
 import { carByIndex, carCount, makeCarState, stepCarPhysics, applyWallScrape, speedKmh } from './car-handling.js';
 import { drawCarSilhouette } from './car-painter.js';
-import { makeRivalDriver, rivalInput, slipstreamFactor, RIVAL_NAMES } from './rival-pack-ai.js';
+import { makeRivalDriver, rivalInput, slipstreamFactor, nearestRivalAhead, RIVAL_NAMES } from './rival-pack-ai.js';
 import {
   makeRaceState, updateCarProgress, awardApexBonus, updateRacePositions,
   gapToLeaderSeconds, formatRaceTime, formatGap,
@@ -18,8 +20,14 @@ import {
 import { buildBrakeTrials, makeTrialRun, scoreTrialMoment, trialMedal, TRIAL_COUNT } from './braking-trials.js';
 import {
   drawTimingBar, drawStandingsTower, drawSectorPanel, drawSpeedReadout,
-  drawApexPopups, drawCentreBanner, drawModeBanner, drawCornerCallout,
+  drawApexPopups, drawCentreBanner, drawModeBanner, drawFinishStrip,
+  gapBehindLeaderSeconds,
 } from './hud-readouts.js';
+import { drawMinimap } from './minimap-readout.js';
+import {
+  drawNextCornerBanner, drawBrakingBanner, drawRivalIntelStrip, drawCarNameTags,
+  nextCornerAhead, brakeBoardForMetres,
+} from './corner-callouts.js';
 import {
   makeEffectPool, emitDriftSmoke, emitScrapeSparks, stepEffects, drawSmokeArc,
   drawScrapeSparks, drawBoostFlame, drawSpeedStreaks, drawTyreMarks, fovKickFor,
@@ -31,8 +39,8 @@ import {
 import { makeAudioEngine, startAudio, updateEngineSound, playCountdownBeep, playApexChime, playFinishJingle, toggleMute } from './audio-synth.js';
 import { makeInputState, attachInput, readDriveInput, consumePress, clearPresses, menuDirection, confirmPressed } from './input-controls.js';
 import { parseShotRequest, stageShotScene } from './shot-scenes.js';
-import { paintTerrainTexture, paintLandmarks } from './landmark-painter.js';
-import { weatherGripFactor, weatherLabel, drawRainStreaks, drawSprayPlumes, drawHeadlightCones, drawNightVignette } from './weather-and-surfaces.js';
+import { paintTerrainTexture, paintLandmarks, paintFinishGrandstands } from './landmark-painter.js';
+import { weatherGripFactor, weatherLabel, drawRainStreaks, drawSprayPlumes, drawHeadlightCones, drawNightVignette, drawSnowfall, drawFordSplashes } from './weather-and-surfaces.js';
 import { drawGarageShowroom } from './garage-showroom.js';
 import {
   makeEliminationState, stepElimination, eliminationCountdown,
@@ -50,11 +58,12 @@ const audio = makeAudioEngine();
 
 const MODES = [
   { id: 'grandprix', label: 'GRAND PRIX — 3 laps vs 15 rivals' },
+  { id: 'sprint', label: 'SPRINT — 1 lap, photo finish or nothing' },
   { id: 'elimination', label: 'ELIMINATION — last car every 40s is out' },
   { id: 'driftattack', label: 'DRIFT ATTACK — 120s of chained slides' },
   { id: 'timetrial', label: 'TIME TRIAL — chase your ghost' },
-  { id: 'trials', label: 'BRAKE TRIALS — 36 early-brake tests' },
-  { id: 'garage', label: 'GARAGE — 12 cars · 9 circuits' },
+  { id: 'trials', label: 'BRAKE TRIALS — 48 early-brake tests' },
+  { id: 'garage', label: 'GARAGE — 12 cars · 12 circuits · 72 corners' },
 ];
 
 const game = {
@@ -77,7 +86,7 @@ const game = {
   paused: false, timeNow: 0, rng: seededRandom(20261203),
   shotMode: null, frozenShot: false, shotGap: null, banner: null,
   message: '', messageUntil: 0, cornerCallout: '', cornerUntil: 0,
-  pitTimer: 0,
+  pitTimer: 0, compactResults: false, finishFlag: false, photoFinish: false,
 };
 game.circuit = makeCircuit(game.circuitIndex);
 
@@ -150,8 +159,11 @@ function startRace(mode) {
   game.mode = mode;
   game.circuit = makeCircuit(game.circuitIndex);
   buildField();
-  const laps = mode === 'elimination' ? 99 : 3;
+  const laps = mode === 'elimination' ? 99 : mode === 'sprint' ? 1 : 3;
   game.race = makeRaceState(laps);
+  game.compactResults = false;
+  game.finishFlag = false;
+  game.photoFinish = false;
   game.effects = makeEffectPool();
   game.elimination = makeEliminationState();
   game.showResults = false;
@@ -208,6 +220,11 @@ function finishRace() {
   game.resultsOrder = order;
   game.showResults = true;
   game.race.finished = true;
+  if (game.mode === 'sprint' && order.length > 1) {
+    const margin = gapBehindLeaderSeconds(order[1], order[0]);
+    game.photoFinish = margin < 0.2;
+    if (game.photoFinish) game.banner = { title: 'PHOTO FINISH', subtitle: 'Won by ' + margin.toFixed(2) + 's — one lap, no mercy', topY: 190 };
+  }
   if (game.mode === 'grandprix') {
     game.awardedPoints = awardRacePoints(game.cup, order);
     if (isFinite(game.player.bestLap)) saveBestLap(game.circuit.id, game.player.bestLap);
@@ -318,21 +335,105 @@ function drawStartGantry() {
   ctx.textAlign = 'left';
 }
 
+function drawCornerKerbs() {
+  const circuit = game.circuit;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const zone of circuit.brakingZones) {
+    for (const side of [1, -1]) {
+      for (let step = 0; step < 6; step++) {
+        const s0 = zone.apexS - 84 + step * 28;
+        const a = pointAtLateral(circuit, s0, side * (TRACK_WIDTH / 2 + 4));
+        const b = pointAtLateral(circuit, s0 + 26, side * (TRACK_WIDTH / 2 + 4));
+        const [ax, ay] = game.view.project(a.x, a.y);
+        const [bx, by] = game.view.project(b.x, b.y);
+        if (ax < -60 && bx < -60) continue;
+        if (ax > W + 60 && bx > W + 60) continue;
+        ctx.strokeStyle = step % 2 ? '#f2f2f2' : '#c23b2e';
+        ctx.lineWidth = Math.max(3, 9 * game.view.scale);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawTyreStacks() {
+  const circuit = game.circuit;
+  const s = game.view.scale;
+  for (const zone of circuit.brakingZones) {
+    const apex = trackProgressAt(circuit, zone.apexS);
+    const outside = (apex.curve >= 0 ? -1 : 1) * (TRACK_WIDTH / 2 + 22);
+    const p = pointAtLateral(circuit, zone.apexS, outside);
+    const [x, y] = game.view.project(p.x, p.y);
+    if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
+    const r = Math.max(5, 11 * s * 1.6);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,10,26,0.35)';
+    ctx.beginPath(); ctx.ellipse(x + 4, y + 5, r * 1.7, r * 0.6, 0.4, 0, Math.PI * 2); ctx.fill();
+    const stack = [[-r, 0, '#14181f'], [r, 0, '#f2f2f2'], [0, -r * 0.9, '#c23b2e'], [0, r * 0.85, '#14181f']];
+    for (const [dx, dy, colour] of stack) {
+      ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.arc(x + dx, y + dy, r * 0.38, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawChequeredFlagAndConfetti() {
+  if (!game.finishFlag) return;
+  const circuit = game.circuit;
+  const post = pointAtLateral(circuit, 96, -(TRACK_WIDTH / 2 + 24));
+  const [px, py] = game.view.project(post.x, post.y);
+  const s = Math.max(0.8, game.view.scale * 1.5);
+  ctx.save();
+  ctx.strokeStyle = '#d9d4c8'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 74 * s); ctx.stroke();
+  const wave = Math.sin(game.timeNow * 6) * 4;
+  const cell = 6.5 * s;
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 6; col++) {
+      ctx.fillStyle = (row + col) % 2 ? '#14181f' : '#f2f2f2';
+      ctx.fillRect(px + col * cell, py - 74 * s + row * cell + Math.sin(col * 0.9) * wave * 0.4, cell, cell);
+    }
+  }
+  const confettiColours = ['#e8443a', '#ffd23c', '#4ad2ff', '#8dff9a', '#ff8c42'];
+  const rng = seededRandom(9917);
+  for (let i = 0; i < 70; i++) {
+    const cx = px - 130 + rng() * 320;
+    const cy = py - 150 + rng() * 190;
+    ctx.fillStyle = confettiColours[Math.floor(rng() * confettiColours.length)];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rng() * Math.PI);
+    ctx.fillRect(-4, -2, 8, 4);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawBrakeBoardsAndCorners() {
   const circuit = game.circuit;
   const s = game.view.scale;
   for (const zone of circuit.brakingZones) {
     for (const board of brakeBoardPositions(circuit, zone)) {
       const [x, y] = game.view.project(board.x, board.y);
-      if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
+      if (x < -50 || x > W + 50 || y < -50 || y > H + 50) continue;
+      const r = Math.max(13, 20 * s * 1.18);
       ctx.save();
       ctx.translate(x, y);
       ctx.fillStyle = 'rgba(10,10,26,0.35)';
-      ctx.beginPath(); ctx.ellipse(5, 5, 13, 5, 0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#f4f6fa'; ctx.fillRect(-13, -12, 26, 24);
-      ctx.strokeStyle = '#c23b2e'; ctx.lineWidth = 2.5; ctx.strokeRect(-13, -12, 26, 24);
-      ctx.fillStyle = '#14181f'; ctx.font = '800 13px Verdana, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(String(board.metres), 0, 5);
+      ctx.beginPath(); ctx.ellipse(5, 6, r, r * 0.38, 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f4f6fa';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c23b2e'; ctx.lineWidth = Math.max(2.5, r * 0.16);
+      ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#14181f';
+      ctx.font = '800 ' + Math.round(r * 0.82) + 'px Verdana, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(board.metres), 0, r * 0.3);
       ctx.restore();
     }
     const apex = pointAtLateral(circuit, zone.apexS, 0);
@@ -377,8 +478,10 @@ function drawCars() {
       ctx.save();
       ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#ffe14d'; ctx.font = '800 12px Verdana, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('YOU', x, y - 30);
+      if (game.view.scale < 0.62) {
+        ctx.fillStyle = '#ffe14d'; ctx.font = '800 12px Verdana, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('YOU', x, y - 30);
+      }
       ctx.restore();
     }
   }
@@ -419,7 +522,8 @@ function drawResultsTable() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff'; ctx.font = '800 34px Verdana, sans-serif';
   let headline;
-  if (game.mode === 'driftattack') headline = driftAttackVerdict(game.player.driftScore) + ' — ' + Math.round(game.player.driftScore) + ' pts';
+  if (game.mode === 'sprint' && game.photoFinish) headline = 'PHOTO FINISH — P' + game.player.position;
+  else if (game.mode === 'driftattack') headline = driftAttackVerdict(game.player.driftScore) + ' — ' + Math.round(game.player.driftScore) + ' pts';
   else if (game.mode === 'elimination') headline = game.player.eliminated ? 'ELIMINATED — P' + game.player.position : 'LAST CAR STANDING!';
   else headline = game.player.position === 1 ? 'VICTORY — FINISH!' : 'FINISH — P' + game.player.position;
   ctx.fillText(headline, cx, 152);
@@ -452,33 +556,45 @@ function drawRaceScene() {
   drawBackdrop();
   paintTerrainTexture(ctx, game.circuit, game.view);
   paintLandmarks(ctx, game.circuit, game.view, game.timeNow);
+  paintFinishGrandstands(ctx, game.circuit, game.view);
   drawTrackRibbon();
+  drawCornerKerbs();
   drawPitLane();
   drawTyreMarks(ctx, game.effects, game.view);
   drawBrakeBoardsAndCorners();
+  drawTyreStacks();
   drawStartGantry();
   drawSmokeArc(ctx, game.effects, game.view);
   drawCars();
+  drawCarNameTags(ctx, allCarsList(), game.view);
   drawScrapeSparks(ctx, game.effects, game.view);
+  drawChequeredFlagAndConfetti();
   if (game.circuit.weather === 'rain') {
-    drawSprayPlumes(ctx, allCarsList(), game.view);
+    drawSprayPlumes(ctx, allCarsList(), game.view, 'rain');
     drawRainStreaks(ctx, game.view, game.timeNow, 1);
   }
+  if (game.circuit.weather === 'snow') {
+    drawSprayPlumes(ctx, allCarsList(), game.view, 'snow');
+    drawSnowfall(ctx, game.timeNow, 1);
+  }
+  if (game.circuit.terrain === 'willow') drawFordSplashes(ctx, allCarsList(), game.view, game.circuit);
   if (game.circuit.weather === 'night') drawHeadlightCones(ctx, allCarsList(), game.view);
   drawNightVignette(ctx, game.circuit.weather);
   drawSpeedStreaks(ctx, game.player, game.timeNow);
 
-  const order = game.frozenShot && game.shotMode !== 'finish' ? allCarsList().slice().sort((a, b) => a.position - b.position) : updateRacePositions(allCarsList());
+  const order = game.frozenShot ? allCarsList().slice().sort((a, b) => a.position - b.position) : updateRacePositions(allCarsList());
   const leader = order[0];
   const gap = game.shotGap != null ? game.shotGap : gapToLeaderSeconds(game.player, leader);
   if (game.mode !== 'trials') {
     drawTimingBar(ctx, game.player, game.race, game.circuit, FIELD_SIZE, gap);
     drawStandingsTower(ctx, order, game.player, game.race);
     drawSectorPanel(ctx, game.player, game.circuit);
+    drawMinimap(ctx, game.circuit, allCarsList(), game.player);
   } else if (game.trialRun) {
     const t = game.trialRun.trial;
     drawModeBanner(ctx, t.title.toUpperCase(), t.hint + '  ·  Target ' + Math.round(t.targetSpeed * 0.62) + ' km/h');
     drawTimingBar(ctx, game.player, game.race, game.circuit, FIELD_SIZE, 0);
+    drawMinimap(ctx, game.circuit, allCarsList(), game.player);
   }
   if (game.mode === 'elimination' && game.race.started && !game.showResults) {
     drawModeBanner(ctx, 'ELIMINATION', 'Next out in ' + eliminationCountdown(game.elimination, game.race.time).toFixed(1) + 's · ' + game.elimination.eliminatedCount + ' eliminated');
@@ -486,24 +602,41 @@ function drawRaceScene() {
   if (game.mode === 'driftattack' && game.race.started && !game.showResults) {
     drawModeBanner(ctx, 'DRIFT ATTACK — ' + Math.round(game.player.driftScore) + ' pts', 'Time left ' + Math.max(0, DRIFT_ATTACK_SECONDS - game.race.time).toFixed(1) + 's · chain ' + game.player.driftChain.toFixed(1) + 's');
   }
+  if (game.mode === 'sprint' && game.race.started && !game.showResults && game.race.time < 4) {
+    drawModeBanner(ctx, 'SPRINT — 1 LAP', 'Tight pack, photo finish: gaps under 0.20s decide it');
+  }
   drawSpeedReadout(ctx, game.player);
   drawApexPopups(ctx, game.race.popups, game.race.time, game.view);
+  if (game.race.started && game.countdown <= 0 && !game.showResults) {
+    const bannerShift = (game.mode === 'elimination' || game.mode === 'driftattack' || (game.mode === 'sprint' && game.race.time < 4)) ? 58 : 0;
+    drawNextCornerBanner(ctx, game.circuit, game.player.progress, 104 + bannerShift);
+    drawBrakingBanner(ctx, game.race.brakeBanner, game.race.time, 138 + bannerShift);
+    const intelRival = nearestRivalAhead(game.player, game.rivals);
+    const intelDriver = intelRival ? game.drivers[game.rivals.indexOf(intelRival)] : null;
+    drawRivalIntelStrip(ctx, intelRival, intelDriver);
+  }
   drawStartLights();
-  if (game.banner) drawCentreBanner(ctx, game.banner.title, game.banner.subtitle, game.banner.topY);
-  if (game.showResults) drawResultsTable();
-  if (game.cornerCallout && game.timeNow < game.cornerUntil && !game.frozenShot) drawCornerCallout(ctx, game.cornerCallout);
+  if (game.banner) drawCentreBanner(ctx, game.banner.title, game.banner.subtitle, game.banner.topY, game.banner.size);
+  if (game.showResults && game.compactResults) drawFinishStrip(ctx, order, game.awardedPoints, game.player, game.photoFinish);
+  else if (game.showResults) drawResultsTable();
   if (game.message && game.timeNow < game.messageUntil && !game.frozenShot) {
     ctx.save(); ctx.textAlign = 'center';
     ctx.font = '700 19px Verdana, sans-serif'; ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(8,14,28,0.85)';
-    ctx.strokeText(game.message, W / 2, 96);
-    ctx.fillStyle = '#ffffff'; ctx.fillText(game.message, W / 2, 96);
+    ctx.strokeText(game.message, W / 2, 182);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(game.message, W / 2, 182);
     ctx.restore(); ctx.textAlign = 'left';
   }
   if (game.paused) drawCentreBanner(ctx, 'PAUSED', 'P — resume · R — restart · ESC — menu');
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.save();
   ctx.font = '600 13px Verdana, sans-serif';
-  ctx.fillText('W accelerate · S brake · A/D steer · SPACE drift→boost · Brake at 150/100/50, clip the green apex · PIT lane resets tyres', 284, H - 8);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(8,14,28,0.75)';
+  const hintText = 'W accelerate · S brake · A/D steer · SPACE drift→boost · Brake at 150/100/50, clip the green apex · PIT lane resets tyres';
+  ctx.strokeText(hintText, 284, H - 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText(hintText, 284, H - 8);
+  ctx.restore();
 }
 
 // ---------- menu screens ----------
@@ -526,9 +659,9 @@ function drawTitleScreen() {
   ctx.fillStyle = '#ffd9a5'; ctx.fillText('BRAKE EARLY. WIN THE APEX.', W / 2, 210);
   ctx.font = '700 19px Verdana, sans-serif';
   ctx.fillStyle = '#e8eef7';
-  ctx.fillText('12 cars · 9 circuits · 16-racer packs · 36 Brake Trials · 12-rung cup', W / 2, 242);
+  ctx.fillText('12 cars · 12 circuits · 72 named corners · 48 Brake Trials · 12-round cup', W / 2, 242);
   MODES.forEach((mode, i) => {
-    const y = 292 + i * 50;
+    const y = 284 + i * 46;
     ctx.fillStyle = i === game.menuCursor ? '#123a6e' : 'rgba(8,14,28,0.7)';
     ctx.beginPath(); ctx.roundRect(W / 2 - 340, y - 31, 680, 43, 10); ctx.fill();
     ctx.strokeStyle = i === game.menuCursor ? '#ffd9a5' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; ctx.stroke();
@@ -537,7 +670,7 @@ function drawTitleScreen() {
     ctx.fillText(mode.label, W / 2, y - 3);
   });
   ctx.font = '600 15px Verdana, sans-serif'; ctx.fillStyle = '#cfe3ff';
-  ctx.fillText('Arrows / WASD + ENTER · Car: ' + carByIndex(game.carIndex).name + ' · Circuit: ' + game.circuit.name + ' · ' + weatherLabel(game.circuit.weather) + ' · Cup rung ' + Math.min(game.cup.rung + 1, 12) + '/12', W / 2, 622);
+  ctx.fillText('Arrows / WASD + ENTER · Car: ' + carByIndex(game.carIndex).name + ' · Circuit: ' + game.circuit.name + ' · ' + weatherLabel(game.circuit.weather) + ' · Cup round ' + Math.min(game.cup.rung + 1, 12) + '/12', W / 2, 622);
   ctx.restore(); ctx.textAlign = 'left';
 }
 
@@ -554,7 +687,7 @@ function drawCupScreen() {
   ctx.font = '800 42px Verdana, sans-serif'; ctx.fillStyle = '#ffffff';
   ctx.fillText('CHAMPIONSHIP CUP', W / 2, 96);
   ctx.font = '700 18px Verdana, sans-serif'; ctx.fillStyle = '#ffd9a5';
-  ctx.fillText(game.cup.finished ? 'Champion: ' + game.cup.champion : 'Rung ' + (game.cup.rung + 1) + '/12 — ' + CUP_RUNGS[game.cup.rung], W / 2, 130);
+  ctx.fillText(game.cup.finished ? 'Champion: ' + game.cup.champion : CUP_RUNGS[game.cup.rung] + ' of 12 rounds', W / 2, 130);
   ctx.textAlign = 'left';
   const table = cupStandings(game.cup);
   table.slice(0, 16).forEach((row, i) => {
@@ -651,10 +784,16 @@ function stepRace(dt) {
     let drive;
     if (car.isPlayer) {
       drive = playerInput;
-      if (drive.brake > 0 && car.speed > 60) car._brakeLatch = game.race.time;
+      if (drive.brake > 0 && car.speed > 60) {
+        if (game.race.time - (car._brakeLatch || -99) > 0.6) {
+          const next = nextCornerAhead(circuit, car.progress);
+          car._brakeBoard = next ? brakeBoardForMetres(next.metres) : 100;
+        }
+        car._brakeLatch = game.race.time;
+      }
     } else {
       const idx = game.rivals.indexOf(car);
-      drive = rivalInput(game.drivers[idx], circuit, car, cars, game.player.totalProgress, dt, game.rng);
+      drive = rivalInput(game.drivers[idx], circuit, car, cars, game.player.totalProgress, dt, game.rng, game.mode === 'sprint');
       if (drive.brake > 0.2) car._brakeLatch = game.race.time;
     }
     car.slipstream = slipstreamFactor(car, cars);
@@ -774,6 +913,7 @@ function handleKeys() {
 buildField();
 game.placeGrid();
 refreshView();
+window.__tidelineGame = game;
 
 const shotRequest = parseShotRequest(window.location.search);
 if (shotRequest) {
