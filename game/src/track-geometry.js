@@ -1,9 +1,11 @@
-// track-geometry.js — nine harbor circuits as closed waypoint loops.
+// track-geometry.js — twelve harbor circuits as closed waypoint loops.
 // Each circuit keeps a silhouette you can recognise from one screenshot:
 // a caldera ring, a nine-bend causeway, a tightening salt spiral, a braided
 // mangrove delta, stepped quarry terraces, a lighthouse cape, a lantern
-// market loop, a tidal gate run and ember terraces at dawn. Terrain,
-// weather and corner names differ per circuit so no two play alike.
+// market loop, a tidal gate run, ember terraces at dawn, gantry dunes at
+// noon, a frost quay in snow and a willow ford at dusk. Twelve circuits,
+// six named corners each: 72 named corners in all. Terrain, weather and
+// corner names differ per circuit so no two play alike.
 
 export const TRACK_WIDTH = 118;
 export const SHOULDER_WIDTH = 26;
@@ -14,7 +16,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Ring the glowing crater — two long climbs, one blind drop.',
     surface: 'ash tarmac', weather: 'dusk', km: '4.6 KM',
     sky: ['#2a1e3f', '#7a3b5e', '#e8836b'], water: '#1d2f52', land: '#4a3550', ground: '#3d2c44',
-    corners: ['Crater Gate', 'Ashfall', 'Blind Drop', 'Ember Shelf', 'Rim Run'],
+    corners: ['Crater Gate', 'Ashfall', 'Blind Drop', 'Ember Shelf', 'Rim Run', 'Summit Return'],
     points: [[0,-520],[300,-460],[480,-240],[430,40],[520,300],[300,470],[0,520],[-320,450],[-500,180],[-440,-120],[-330,-380]],
   },
   {
@@ -30,7 +32,7 @@ const CIRCUIT_DEFS = [
     tagline: 'The spiral tightens every lap — brake earlier than feels right.',
     surface: 'salt crust', weather: 'dawn', km: '4.2 KM',
     sky: ['#3a2a4e', '#b06a7a', '#f6c98a'], water: '#4a4a6e', land: '#8a6a5e', ground: '#c9a87e',
-    corners: ['First Pan', 'Tightening', 'Brine Hook', 'Whiteout', 'Spiral Heart'],
+    corners: ['First Pan', 'Tightening', 'Brine Hook', 'Whiteout', 'Spiral Heart', 'Outer Pan'],
     points: [[0,-540],[340,-430],[520,-140],[380,160],[120,60],[-40,260],[180,430],[-180,500],[-480,300],[-540,-60],[-360,-340]],
   },
   {
@@ -38,7 +40,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Braided channels, short straights — the pack never breaks up.',
     surface: 'muddy tarmac', weather: 'dusk', km: '4.4 KM',
     sky: ['#12281f', '#3e6e5a', '#e8b06b'], water: '#14352e', land: '#2e4a3a', ground: '#24402f',
-    corners: ['Root Bend', 'Braid Split', 'Canopy', 'Mud Shelf', 'Delta Gate'],
+    corners: ['Root Bend', 'Braid Split', 'Canopy', 'Mud Shelf', 'Delta Gate', 'Channel Gate'],
     points: [[-520,-300],[-200,-420],[140,-300],[60,-60],[360,-140],[520,120],[240,240],[320,440],[0,520],[-300,380],[-180,140],[-480,60]],
   },
   {
@@ -46,7 +48,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Terraced hairpins climb in steps — drift the landings.',
     surface: 'gravel-edged stone', weather: 'dusk', km: '3.9 KM',
     sky: ['#2e1f16', '#8e5a3e', '#f2a65a'], water: '#24304a', land: '#5c4530', ground: '#6e5238',
-    corners: ['Step One', 'Landing', 'Crusher', 'Terrace Top', 'Gravel Fall'],
+    corners: ['Step One', 'Landing', 'Crusher', 'Terrace Top', 'Gravel Fall', 'Stone Shelf'],
     points: [[-480,420],[-480,-60],[-240,-60],[-240,-340],[40,-340],[40,-80],[300,-80],[300,-380],[520,-160],[420,180],[140,320],[-120,180]],
   },
   {
@@ -54,7 +56,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Round the lighthouse at dusk — the fastest lap of the nine.',
     surface: 'coastal asphalt', weather: 'dusk', km: '4.8 KM',
     sky: ['#101c38', '#35508e', '#f28e6b'], water: '#16345e', land: '#35455e', ground: '#2c3c50',
-    corners: ['Beacon Sweep', 'Cliff Edge', 'Harbour Mouth', 'Long Shadow', 'Cape Return'],
+    corners: ['Beacon Sweep', 'Cliff Edge', 'Harbour Mouth', 'Long Shadow', 'Cape Return', 'Gull Bend'],
     points: [[-560,200],[-380,-180],[-60,-420],[320,-380],[540,-80],[360,180],[520,420],[120,500],[-240,400],[-420,460]],
   },
   {
@@ -62,7 +64,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Night racing between lantern stalls — the beam shows the way.',
     surface: 'polished stone', weather: 'night', km: '4.0 KM',
     sky: ['#060a1c', '#14224a', '#3a2a5e'], water: '#0c1836', land: '#2a2444', ground: '#1e1c34',
-    corners: ['Lantern Row', 'Stall Bend', 'Moon Gate', 'Night Market', 'Last Lantern'],
+    corners: ['Lantern Row', 'Stall Bend', 'Moon Gate', 'Night Market', 'Last Lantern', 'Paper Gate'],
     points: [[-540,-220],[-240,-420],[160,-380],[420,-460],[560,-120],[300,60],[480,320],[140,460],[-160,320],[-420,420],[-560,80]],
   },
   {
@@ -70,7 +72,7 @@ const CIRCUIT_DEFS = [
     tagline: 'Race the tide gates — flooded corners change every lap.',
     surface: 'flooded concrete', weather: 'rain', km: '4.7 KM',
     sky: ['#0c1626', '#26425e', '#5e7a94'], water: '#10304e', land: '#2c3e4e', ground: '#22303e',
-    corners: ['Gate One', 'Flood Bend', 'Sluice Run', 'High Water', 'Gate Return'],
+    corners: ['Gate One', 'Flood Bend', 'Sluice Run', 'High Water', 'Gate Return', 'Slack Water'],
     points: [[0,-540],[380,-360],[300,-60],[540,160],[360,440],[0,380],[-300,520],[-540,240],[-380,-40],[-520,-320]],
   },
   {
@@ -78,10 +80,38 @@ const CIRCUIT_DEFS = [
     tagline: 'Dawn over hot terraces — grip fades as the stone warms.',
     surface: 'warm basalt', weather: 'dawn', km: '4.3 KM',
     sky: ['#38203a', '#9e4a5e', '#f6a05e'], water: '#3a2c4e', land: '#5e3a3a', ground: '#6e4438',
-    corners: ['First Light', 'Ember Step', 'Warm Stone', 'Terrace Edge', 'Dawn Return'],
+    corners: ['First Light', 'Ember Step', 'Warm Stone', 'Terrace Edge', 'Dawn Return', 'Ash Terrace'],
     points: [[-500,300],[-520,-160],[-260,-300],[-60,-140],[220,-320],[480,-200],[520,140],[260,300],[300,480],[-40,420],[-280,500]],
   },
+  {
+    id: 'dunes', name: 'Gantry Dunes', landmark: 'dunegrandstand', terrain: 'dunes',
+    tagline: 'Noon heat over the dunes — a grandstand straight and one last hairpin.',
+    surface: 'sun-baked tarmac', weather: 'noon', km: '4.9 KM',
+    sky: ['#6fc3e8', '#bfe6f4', '#ffe9b8'], water: '#8fd0e8', land: '#e3bd7d', ground: '#eed29a',
+    corners: ['Dune Crest', 'Windmill Hairpin', 'Cactus Kink', 'Mirage Sweep', 'Gantry Bend', 'Gantry Hairpin'],
+    points: [[-560,260],[-560,-180],[-300,-300],[-120,-140],[80,-300],[320,-260],[520,-60],[380,140],[520,340],[180,460],[-160,380],[-340,460]],
+  },
+  {
+    id: 'frost', name: 'Frost Quay', landmark: 'frostcranes', terrain: 'frost',
+    tagline: 'Snow on the quay — icy cranes, frozen sluices, brake a board early.',
+    surface: 'ice-dusted concrete', weather: 'snow', km: '4.5 KM',
+    sky: ['#9dbfdd', '#cfdfef', '#f4f8fc'], water: '#8fb8d8', land: '#c3d2e0', ground: '#e2ebf4',
+    corners: ['Ice Gate', 'Crane Frost', 'Quay Hairpin', 'Frozen Sluice', 'Snowdrift', 'Harbour Ice'],
+    points: [[-540,300],[-420,-40],[-200,-260],[60,-180],[220,-420],[480,-300],[520,40],[300,180],[420,420],[60,480],[-260,380],[-460,460]],
+  },
+  {
+    id: 'willow', name: 'Willow Ford', landmark: 'willowbridge', terrain: 'willow',
+    tagline: 'Dusk at the river ford — splash through the shallows, duck the bridge.',
+    surface: 'ford-wet tarmac', weather: 'dusk', km: '4.4 KM',
+    sky: ['#1d3a34', '#4a7a5e', '#f2b06b'], water: '#2e7a8a', land: '#3e5e3a', ground: '#33502f',
+    corners: ['Willow Shade', 'Ford Splash', 'Bridge Bend', 'River Hook', 'Dusk Ford', 'Home Willow'],
+    points: [[-520,-260],[-180,-380],[180,-300],[420,-420],[560,-120],[280,40],[480,260],[200,460],[-140,380],[-60,120],[-340,200],[-540,60]],
+  },
 ];
+
+export function totalNamedCorners() {
+  return CIRCUIT_DEFS.reduce((sum, def) => sum + def.corners.length, 0);
+}
 
 function catmullRom(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
