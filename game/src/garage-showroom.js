@@ -1,5 +1,5 @@
 // garage-showroom.js — the showroom: twelve silhouettes with stat bars
-// and nine circuit shapes on one screen, so car and track differences
+// and twelve circuit shapes on one screen, so car and track differences
 // read at a glance before a wheel turns.
 
 import { carByIndex, carCount, statBars } from './car-handling.js';
@@ -24,9 +24,9 @@ export function drawGarageShowroom(ctx, game) {
   ctx.font = '800 38px Verdana, sans-serif';
   ctx.lineWidth = 8;
   ctx.strokeStyle = 'rgba(8,14,28,0.8)';
-  ctx.strokeText('TIDELINE GP GARAGE — 12 CARS · 9 CIRCUITS', W / 2, 52);
+  ctx.strokeText('TIDELINE GP GARAGE — 12 CARS · 12 CIRCUITS · 72 CORNERS', W / 2, 52);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('TIDELINE GP GARAGE — 12 CARS · 9 CIRCUITS', W / 2, 52);
+  ctx.fillText('TIDELINE GP GARAGE — 12 CARS · 12 CIRCUITS · 72 CORNERS', W / 2, 52);
   ctx.font = '700 16px Verdana, sans-serif';
   ctx.fillStyle = '#ffd9a5';
   ctx.fillText('Pick a silhouette: wedge, fin, buggy, kart, trike, hover — each brakes and drifts differently', W / 2, 78);
@@ -65,39 +65,48 @@ export function drawGarageShowroom(ctx, game) {
     });
   }
 
+  ctx.beginPath();
+  ctx.roundRect(190, 516, 900, 50, 10);
+  ctx.fillStyle = 'rgba(8,14,28,0.78)';
+  ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 21px Verdana, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('CIRCUIT — ' + game.circuit.name.toUpperCase() + ' · ' + game.circuit.km + ' · ' + game.circuit.weather.toUpperCase() + '  (← → to change)', W / 2, 540);
   ctx.font = '600 14px Verdana, sans-serif';
   ctx.fillStyle = '#ffd9a5';
-  ctx.fillText(game.circuit.tagline + ' · ' + game.circuit.surface, W / 2, 562);
+  ctx.fillText(game.circuit.tagline + ' · ' + game.circuit.surface, W / 2, 560);
   ctx.textAlign = 'left';
   for (let i = 0; i < circuitCount(); i++) {
     const c = makeCircuit(i);
-    const x = 84 + i * 136, y = 572;
-    showroomPanel(ctx, x - 62, y, 128, 100, i === game.circuitIndex);
+    const x = 62 + i * 103, y = 572;
+    showroomPanel(ctx, x - 49, y, 98, 100, i === game.circuitIndex);
     const b = c.bounds;
-    const sc = Math.min(104 / (b.maxX - b.minX), 56 / (b.maxY - b.minY));
+    const sc = Math.min(80 / (b.maxX - b.minX), 46 / (b.maxY - b.minY));
     ctx.beginPath();
     c.samples.forEach((p, j) => {
-      const px = x + 2 + (p.x - (b.minX + b.maxX) / 2) * sc;
-      const py = y + 34 + (p.y - (b.minY + b.maxY) / 2) * sc;
+      const px = x + (p.x - (b.minX + b.maxX) / 2) * sc;
+      const py = y + 30 + (p.y - (b.minY + b.maxY) / 2) * sc;
       if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.closePath();
     ctx.strokeStyle = '#e8eef7';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 11px Verdana, sans-serif';
+    ctx.font = '700 9.5px Verdana, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(c.name, x + 2, y + 86);
+    const words = c.name.split(' ');
+    ctx.fillText(words[0], x, y + 74);
+    ctx.fillText(words.slice(1).join(' ') || '', x, y + 86);
     ctx.textAlign = 'left';
   }
-  ctx.fillStyle = '#cfe3ff';
-  ctx.font = '600 14px Verdana, sans-serif';
+  ctx.font = '700 14px Verdana, sans-serif';
   ctx.textAlign = 'center';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(8,14,28,0.8)';
+  ctx.strokeText('↑↓ choose car · ←→ circuit · ENTER race · ESC back', W / 2, 706);
+  ctx.fillStyle = '#ffffff';
   ctx.fillText('↑↓ choose car · ←→ circuit · ENTER race · ESC back', W / 2, 706);
   ctx.textAlign = 'left';
   ctx.restore();
