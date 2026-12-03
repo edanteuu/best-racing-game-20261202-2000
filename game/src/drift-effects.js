@@ -67,7 +67,7 @@ export function drawSmokeArc(ctx, pool, view) {
     if (sx < -60 || sx > 1340 || sy < -60 || sy > 780) continue;
     ctx.beginPath();
     ctx.arc(sx, sy, p.size * view.scale * 2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(232,236,244,' + (0.36 * (1 - t)).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(205,218,238,' + (0.55 * (1 - t)).toFixed(3) + ')';
     ctx.fill();
   }
 }
