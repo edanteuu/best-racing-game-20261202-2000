@@ -60,6 +60,8 @@ export function awardApexBonus(car, circuit, near, wasBraking, race) {
       car.boostTime = Math.max(car.boostTime, 0.55);
       if (car.isPlayer) {
         race.popups.push({ text: 'APEX +' + APEX_BONUS_SECONDS.toFixed(1) + 's', t: race.time, x: car.x, y: car.y });
+        const board = car._brakeBoard || 100;
+        race.brakeBanner = { text: 'BRAKED AT ' + board + ' → APEX +' + APEX_BONUS_SECONDS.toFixed(1) + 's · BOOST BANKED', t: race.time, board };
       }
       return APEX_BONUS_SECONDS;
     }
