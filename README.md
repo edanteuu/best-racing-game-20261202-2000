@@ -1,8 +1,8 @@
 # TIDELINE GP — Brake Early, Win the Apex | 8 Cars · 6 Circuits · 24 Brake Trials
 
 [![make.fun · best-racing-game-20261202-2000](https://make.fun/badge/best-racing-game-20261202-2000.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
-[![make.fun rank](https://make.fun/badge/best-racing-game-20261202-2000/rank.svg?repo=edanteuu/best-racing-game-20261202-2000)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
-[![make.fun reward](https://make.fun/badge/best-racing-game-20261202-2000/reward.svg?repo=edanteuu/best-racing-game-20261202-2000)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![make.fun rank](https://make.fun/badge/best-racing-game-20261202-2000/edanteuu/best-racing-game-20261202-2000/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![make.fun reward](https://make.fun/badge/best-racing-game-20261202-2000/edanteuu/best-racing-game-20261202-2000/reward.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 
 A harbor-at-dusk top-down grand prix where **braking early wins races**.
 Every corner is announced by numbered brake boards — **150, 100, 50** — and
