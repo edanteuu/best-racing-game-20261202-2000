@@ -1,12 +1,14 @@
-// championship-ladder.js — a twelve-rung harbor cup across all nine
-// circuits. Points reward the whole 16-car field, medals reward nerve,
-// and best laps persist between visits.
+// championship-ladder.js — a 12-round harbor cup, one round per circuit
+// across all twelve circuits. Points reward the whole 16-car field,
+// medals reward nerve, and best laps persist between visits.
 
 export const CUP_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0, 0, 0, 0, 0];
+export const CUP_ROUNDS = 12;
 export const CUP_RUNGS = [
-  'Harbor Opener', 'Causeway Clash', 'Salt Run', 'Mangrove Melee',
-  'Quarry Climb', 'Caldera Crown', 'Beacon Sprint', 'Lantern Night',
-  'Tidegate Trial', 'Ember Dawn', 'Harbor Return', 'Tideline Final',
+  'Round 1 · Caldera Rim', 'Round 2 · Causeway Nine', 'Round 3 · Salt Spiral',
+  'Round 4 · Mangrove Braid', 'Round 5 · Quarry Steps', 'Round 6 · Cape Beacon',
+  'Round 7 · Lantern Market', 'Round 8 · Tidegate Run', 'Round 9 · Ember Terraces',
+  'Round 10 · Gantry Dunes', 'Round 11 · Frost Quay', 'Round 12 · Willow Ford',
 ];
 
 export function makeCupState() {
