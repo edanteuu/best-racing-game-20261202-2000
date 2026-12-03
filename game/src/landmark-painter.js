@@ -1,6 +1,8 @@
 // landmark-painter.js — terrain texture and landmarks give every circuit
 // a face: container cranes on the causeway, salt pans on the spiral,
-// lantern stalls at night, tide gates, quarry terraces, a lighthouse.
+// lantern stalls at night, tide gates, quarry terraces, a lighthouse,
+// dune grandstands at noon, frost cranes in snow and a willow bridge
+// over the ford. A crowd grandstand watches every finish straight.
 // Seeded scatter, so the harbour looks the same on every load.
 
 import { pointAtLateral, seededRandom, TRACK_WIDTH } from './track-geometry.js';
@@ -122,6 +124,93 @@ function drawMarketStall(ctx, x, y, s, r) {
   ctx.restore();
 }
 
+function drawDuneMound(ctx, x, y, s, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(120,84,30,0.3)';
+  ctx.beginPath(); ctx.ellipse(10 * s, 8 * s, 34 * s, 10 * s, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8c078';
+  ctx.beginPath(); ctx.ellipse(0, 0, 32 * s, 14 * s, -0.25 + r * 0.3, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(160,110,40,0.65)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0, 2 * s, 24 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.arc(6 * s, 4 * s, 15 * s, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+  if (r > 0.55) {
+    ctx.strokeStyle = '#3e7a3a'; ctx.lineWidth = 3 * s;
+    ctx.beginPath(); ctx.moveTo(18 * s, 4 * s); ctx.lineTo(18 * s, -12 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18 * s, -6 * s); ctx.lineTo(11 * s, -10 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18 * s, -8 * s); ctx.lineTo(25 * s, -13 * s); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawIcePatch(ctx, x, y, s, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(r * 1.4);
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 30 * s, 15 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(170,210,240,0.75)';
+  ctx.beginPath(); ctx.ellipse(-6 * s, -3 * s, 18 * s, 8 * s, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,160,200,0.8)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(-16 * s, 4 * s); ctx.lineTo(-4 * s, -2 * s); ctx.lineTo(8 * s, 3 * s); ctx.stroke();
+  ctx.restore();
+}
+
+function drawWillowTree(ctx, x, y, s) {
+  ctx.fillStyle = 'rgba(8,20,14,0.4)';
+  ctx.beginPath(); ctx.ellipse(x + 14 * s, y + 9 * s, 20 * s, 7 * s, 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a3628'; ctx.lineWidth = 4 * s;
+  ctx.beginPath(); ctx.moveTo(x, y + 10 * s); ctx.lineTo(x, y - 10 * s); ctx.stroke();
+  ctx.fillStyle = '#3e7a44';
+  ctx.beginPath(); ctx.arc(x, y - 12 * s, 15 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#57b24a'; ctx.lineWidth = 2 * s;
+  for (let k = -3; k <= 3; k++) {
+    ctx.beginPath();
+    ctx.moveTo(x + k * 4 * s, y - 16 * s);
+    ctx.quadraticCurveTo(x + k * 6 * s, y - 2 * s, x + k * 5 * s, y + 9 * s);
+    ctx.stroke();
+  }
+}
+
+function drawGrandstand(ctx, x, y, s, angle, seed) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = 'rgba(8,10,24,0.35)';
+  ctx.fillRect(-52 * s + 6, -16 * s + 7, 104 * s, 32 * s);
+  ctx.fillStyle = '#d9d4c8';
+  ctx.fillRect(-52 * s, -16 * s, 104 * s, 32 * s);
+  ctx.fillStyle = '#123a6e';
+  ctx.fillRect(-52 * s, -22 * s, 104 * s, 7 * s);
+  const crowdColours = ['#e8443a', '#ffd23c', '#4ad2ff', '#ffffff', '#ff8c42', '#8dff9a'];
+  const rng = seededRandom(seed);
+  for (let row = 0; row < 4; row++) {
+    for (let seat = 0; seat < 22; seat++) {
+      ctx.fillStyle = crowdColours[Math.floor(rng() * crowdColours.length)];
+      ctx.beginPath();
+      ctx.arc((-48 + seat * 4.4 + rng() * 1.6) * s, (-10 + row * 6.5 + rng() * 1.4) * s, 1.7 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function paintFinishGrandstands(ctx, circuit, view) {
+  const spots = [
+    { s: circuit.length - 190, lat: TRACK_WIDTH / 2 + 105, seed: 4100 + circuit.index },
+    { s: 150, lat: TRACK_WIDTH / 2 + 105, seed: 5200 + circuit.index },
+    { s: circuit.length - 190, lat: -(TRACK_WIDTH / 2 + 105), seed: 6300 + circuit.index },
+  ];
+  for (const spot of spots) {
+    const p = pointAtLateral(circuit, spot.s, spot.lat);
+    const [x, y] = view.project(p.x, p.y);
+    if (x < -140 || x > 1420 || y < -140 || y > 860) continue;
+    drawGrandstand(ctx, x, y, view.scale * 2, p.angle, spot.seed);
+  }
+}
+
 export function paintTerrainTexture(ctx, circuit, view) {
   const spots = scatterSpots(circuit, 46, 30, 320, 991 + circuit.index * 77);
   const s = view.scale * 2;
@@ -148,6 +237,15 @@ export function paintTerrainTexture(ctx, circuit, view) {
     } else if (circuit.terrain === 'ash') {
       if (spot.r > 0.62) drawCraterGlow(ctx, x, y, s * 0.8);
       else drawTree(ctx, x, y, s * 0.8, '#3a2c44', '#5e4462');
+    } else if (circuit.terrain === 'dunes') {
+      if (spot.r > 0.3) drawDuneMound(ctx, x, y, s, spot.r);
+      else drawTree(ctx, x, y, s * 0.65, '#7a6a3a', '#a88e4e');
+    } else if (circuit.terrain === 'frost') {
+      if (spot.r > 0.35) drawIcePatch(ctx, x, y, s, spot.r);
+      else drawContainerStack(ctx, x, y, s * 0.9, spot.r);
+    } else if (circuit.terrain === 'willow') {
+      if (spot.r > 0.4) drawWillowTree(ctx, x, y, s);
+      else drawTree(ctx, x, y, s * 0.9, '#2e5e3a', '#4a9e52');
     } else {
       drawTree(ctx, x, y, s, '#2c4a34', '#4a7a52');
     }
@@ -194,6 +292,34 @@ export function paintLandmarks(ctx, circuit, view, timeNow) {
       drawMarketStall(ctx, 30 * s, 10 * s, s, f * 2);
     } else if (kind === 'tidegates') {
       drawTideGate(ctx, 0, 0, s * 1.4, f);
+    } else if (kind === 'dunegrandstand') {
+      drawGrandstand(ctx, 0, 0, s * 1.15, 0.2, 7100 + Math.floor(f * 100));
+      ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4 * s;
+      ctx.beginPath(); ctx.moveTo(42 * s, 18 * s); ctx.lineTo(42 * s, -26 * s); ctx.stroke();
+      const spin = timeNow * 1.4 + f * 7;
+      ctx.strokeStyle = '#f4f6fa'; ctx.lineWidth = 3 * s;
+      for (let blade = 0; blade < 4; blade++) {
+        const a = spin + (blade * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(42 * s, -26 * s);
+        ctx.lineTo(42 * s + Math.cos(a) * 20 * s, -26 * s + Math.sin(a) * 20 * s);
+        ctx.stroke();
+      }
+    } else if (kind === 'frostcranes') {
+      drawIcePatch(ctx, 0, 10 * s, s * 1.3, f);
+      ctx.strokeStyle = '#5e7a94'; ctx.lineWidth = 5 * s;
+      ctx.beginPath(); ctx.moveTo(-16 * s, 16 * s); ctx.lineTo(-16 * s, -30 * s); ctx.lineTo(24 * s, -30 * s); ctx.stroke();
+      ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(16 * s, -30 * s); ctx.lineTo(16 * s, -8 * s); ctx.stroke();
+      ctx.fillStyle = '#dfe9f2'; ctx.fillRect(8 * s, -8 * s, 16 * s, 10 * s);
+    } else if (kind === 'willowbridge') {
+      ctx.strokeStyle = '#7a5a36'; ctx.lineWidth = 5 * s;
+      ctx.beginPath(); ctx.arc(0, 16 * s, 34 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      ctx.lineWidth = 2 * s;
+      for (let plank = -3; plank <= 3; plank++) {
+        ctx.beginPath(); ctx.moveTo(plank * 9 * s, -8 * s); ctx.lineTo(plank * 9 * s, 2 * s); ctx.stroke();
+      }
+      drawWillowTree(ctx, -34 * s, 6 * s, s * 1.1);
+      drawWillowTree(ctx, 36 * s, 4 * s, s);
     } else {
       drawSaltPan(ctx, 0, 0, s * 1.2, f);
     }
