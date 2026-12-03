@@ -1,47 +1,85 @@
-// track-geometry.js — six harbor circuits as closed waypoint loops.
-// Each circuit keeps a silhouette you can recognise from the minimap alone:
+// track-geometry.js — nine harbor circuits as closed waypoint loops.
+// Each circuit keeps a silhouette you can recognise from one screenshot:
 // a caldera ring, a nine-bend causeway, a tightening salt spiral, a braided
-// mangrove delta, stepped quarry terraces and a lighthouse cape.
+// mangrove delta, stepped quarry terraces, a lighthouse cape, a lantern
+// market loop, a tidal gate run and ember terraces at dawn. Terrain,
+// weather and corner names differ per circuit so no two play alike.
 
 export const TRACK_WIDTH = 118;
 export const SHOULDER_WIDTH = 26;
 
 const CIRCUIT_DEFS = [
   {
-    id: 'caldera', name: 'Caldera Rim', landmark: 'caldera',
+    id: 'caldera', name: 'Caldera Rim', landmark: 'caldera', terrain: 'ash',
     tagline: 'Ring the glowing crater — two long climbs, one blind drop.',
-    surface: 'ash tarmac', sky: ['#2a1e3f', '#7a3b5e', '#e8836b'], water: '#1d2f52', land: '#4a3550',
+    surface: 'ash tarmac', weather: 'dusk', km: '4.6 KM',
+    sky: ['#2a1e3f', '#7a3b5e', '#e8836b'], water: '#1d2f52', land: '#4a3550', ground: '#3d2c44',
+    corners: ['Crater Gate', 'Ashfall', 'Blind Drop', 'Ember Shelf', 'Rim Run'],
     points: [[0,-520],[300,-460],[480,-240],[430,40],[520,300],[300,470],[0,520],[-320,450],[-500,180],[-440,-120],[-330,-380]],
   },
   {
-    id: 'causeway', name: 'Causeway Nine', landmark: 'cranes',
+    id: 'causeway', name: 'Causeway Nine', landmark: 'cranes', terrain: 'harbor',
     tagline: 'Nine bends over open water — nowhere to hide a late brake.',
-    surface: 'wet concrete', sky: ['#14243e', '#3f6d8e', '#e8a06b'], water: '#173a5c', land: '#3d4a55',
+    surface: 'wet concrete', weather: 'rain', km: '5.1 KM',
+    sky: ['#0e1a30', '#2c4a6e', '#7a8ea8'], water: '#12304e', land: '#33414e', ground: '#243544',
+    corners: ['Crane One', 'Tide Bend', 'Sluice', 'Ninefold', 'Breakwater', 'Gantry Run'],
     points: [[-560,320],[-360,120],[-520,-140],[-240,-300],[60,-180],[240,-360],[480,-220],[380,60],[560,300],[240,420],[-80,300],[-320,440]],
   },
   {
-    id: 'spiral', name: 'Salt Spiral', landmark: 'saltpans',
+    id: 'spiral', name: 'Salt Spiral', landmark: 'saltpans', terrain: 'salt',
     tagline: 'The spiral tightens every lap — brake earlier than feels right.',
-    surface: 'salt crust', sky: ['#241a38', '#8e5a6e', '#f2c184'], water: '#2a3358', land: '#6e5a63',
+    surface: 'salt crust', weather: 'dawn', km: '4.2 KM',
+    sky: ['#3a2a4e', '#b06a7a', '#f6c98a'], water: '#4a4a6e', land: '#8a6a5e', ground: '#c9a87e',
+    corners: ['First Pan', 'Tightening', 'Brine Hook', 'Whiteout', 'Spiral Heart'],
     points: [[0,-540],[340,-430],[520,-140],[380,160],[120,60],[-40,260],[180,430],[-180,500],[-480,300],[-540,-60],[-360,-340]],
   },
   {
-    id: 'braid', name: 'Mangrove Braid', landmark: 'mangroves',
+    id: 'braid', name: 'Mangrove Braid', landmark: 'mangroves', terrain: 'mangrove',
     tagline: 'Braided channels, short straights — the pack never breaks up.',
-    surface: 'muddy tarmac', sky: ['#12281f', '#3e6e5a', '#e8b06b'], water: '#14352e', land: '#2e4a3a',
+    surface: 'muddy tarmac', weather: 'dusk', km: '4.4 KM',
+    sky: ['#12281f', '#3e6e5a', '#e8b06b'], water: '#14352e', land: '#2e4a3a', ground: '#24402f',
+    corners: ['Root Bend', 'Braid Split', 'Canopy', 'Mud Shelf', 'Delta Gate'],
     points: [[-520,-300],[-200,-420],[140,-300],[60,-60],[360,-140],[520,120],[240,240],[320,440],[0,520],[-300,380],[-180,140],[-480,60]],
   },
   {
-    id: 'quarry', name: 'Quarry Steps', landmark: 'quarry',
+    id: 'quarry', name: 'Quarry Steps', landmark: 'quarry', terrain: 'quarry',
     tagline: 'Terraced hairpins climb in steps — drift the landings.',
-    surface: 'gravel-edged stone', sky: ['#2e1f16', '#8e5a3e', '#f2a65a'], water: '#24304a', land: '#5c4530',
+    surface: 'gravel-edged stone', weather: 'dusk', km: '3.9 KM',
+    sky: ['#2e1f16', '#8e5a3e', '#f2a65a'], water: '#24304a', land: '#5c4530', ground: '#6e5238',
+    corners: ['Step One', 'Landing', 'Crusher', 'Terrace Top', 'Gravel Fall'],
     points: [[-480,420],[-480,-60],[-240,-60],[-240,-340],[40,-340],[40,-80],[300,-80],[300,-380],[520,-160],[420,180],[140,320],[-120,180]],
   },
   {
-    id: 'cape', name: 'Cape Beacon', landmark: 'lighthouse',
-    tagline: 'Round the lighthouse at dusk — the fastest lap of the six.',
-    surface: 'coastal asphalt', sky: ['#101c38', '#35508e', '#f28e6b'], water: '#16345e', land: '#35455e',
+    id: 'cape', name: 'Cape Beacon', landmark: 'lighthouse', terrain: 'coast',
+    tagline: 'Round the lighthouse at dusk — the fastest lap of the nine.',
+    surface: 'coastal asphalt', weather: 'dusk', km: '4.8 KM',
+    sky: ['#101c38', '#35508e', '#f28e6b'], water: '#16345e', land: '#35455e', ground: '#2c3c50',
+    corners: ['Beacon Sweep', 'Cliff Edge', 'Harbour Mouth', 'Long Shadow', 'Cape Return'],
     points: [[-560,200],[-380,-180],[-60,-420],[320,-380],[540,-80],[360,180],[520,420],[120,500],[-240,400],[-420,460]],
+  },
+  {
+    id: 'lantern', name: 'Lantern Market', landmark: 'lanterns', terrain: 'market',
+    tagline: 'Night racing between lantern stalls — the beam shows the way.',
+    surface: 'polished stone', weather: 'night', km: '4.0 KM',
+    sky: ['#060a1c', '#14224a', '#3a2a5e'], water: '#0c1836', land: '#2a2444', ground: '#1e1c34',
+    corners: ['Lantern Row', 'Stall Bend', 'Moon Gate', 'Night Market', 'Last Lantern'],
+    points: [[-540,-220],[-240,-420],[160,-380],[420,-460],[560,-120],[300,60],[480,320],[140,460],[-160,320],[-420,420],[-560,80]],
+  },
+  {
+    id: 'tidegate', name: 'Tidegate Run', landmark: 'tidegates', terrain: 'tide',
+    tagline: 'Race the tide gates — flooded corners change every lap.',
+    surface: 'flooded concrete', weather: 'rain', km: '4.7 KM',
+    sky: ['#0c1626', '#26425e', '#5e7a94'], water: '#10304e', land: '#2c3e4e', ground: '#22303e',
+    corners: ['Gate One', 'Flood Bend', 'Sluice Run', 'High Water', 'Gate Return'],
+    points: [[0,-540],[380,-360],[300,-60],[540,160],[360,440],[0,380],[-300,520],[-540,240],[-380,-40],[-520,-320]],
+  },
+  {
+    id: 'ember', name: 'Ember Terraces', landmark: 'terraces', terrain: 'ember',
+    tagline: 'Dawn over hot terraces — grip fades as the stone warms.',
+    surface: 'warm basalt', weather: 'dawn', km: '4.3 KM',
+    sky: ['#38203a', '#9e4a5e', '#f6a05e'], water: '#3a2c4e', land: '#5e3a3a', ground: '#6e4438',
+    corners: ['First Light', 'Ember Step', 'Warm Stone', 'Terrace Edge', 'Dawn Return'],
+    points: [[-500,300],[-520,-160],[-260,-300],[-60,-140],[220,-320],[480,-200],[520,140],[260,300],[300,480],[-40,420],[-280,500]],
   },
 ];
 
@@ -105,7 +143,21 @@ export function computeBrakingZones(circuit) {
       runStart = -1;
     }
   }
+  zones.forEach((z, i) => {
+    z.number = i + 1;
+    z.name = circuit.corners[i % circuit.corners.length];
+  });
   return zones;
+}
+
+export function circuitBounds(circuit) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of circuit.samples) {
+    if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+  }
+  const pad = TRACK_WIDTH / 2 + 130;
+  return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
 }
 
 export function makeCircuit(index) {
@@ -115,11 +167,14 @@ export function makeCircuit(index) {
   circuit.brakingZones = computeBrakingZones(circuit);
   circuit.checkpoints = [];
   for (let k = 0; k < 8; k++) circuit.checkpoints.push((circuit.length / 8) * k);
+  circuit.sectorEnds = [circuit.length / 3, (circuit.length * 2) / 3, circuit.length];
+  circuit.bounds = circuitBounds(circuit);
   return circuit;
 }
 
 export function circuitCount() { return CIRCUIT_DEFS.length; }
 export function circuitName(index) { return CIRCUIT_DEFS[index % CIRCUIT_DEFS.length].name; }
+export function circuitDef(index) { return CIRCUIT_DEFS[index % CIRCUIT_DEFS.length]; }
 
 export function nearestTrackPoint(circuit, x, y, hintIndex) {
   const sm = circuit.samples;
@@ -188,6 +243,13 @@ export function racingLineLateral(circuit, s) {
   const now = trackProgressAt(circuit, s);
   const bend = Math.max(-1, Math.min(1, ahead.curve * 2.2 + now.curve));
   return -bend * (TRACK_WIDTH / 2 - 18);
+}
+
+export function sectorAtProgress(circuit, progress) {
+  const p = ((progress % circuit.length) + circuit.length) % circuit.length;
+  if (p < circuit.sectorEnds[0]) return 0;
+  if (p < circuit.sectorEnds[1]) return 1;
+  return 2;
 }
 
 export function seededRandom(seed) {
