@@ -1,6 +1,7 @@
-// car-handling.js — eight harbor racers told apart by silhouette and stat.
+// car-handling.js — twelve harbor racers told apart by silhouette and stat.
 // The wedge is fast and nervous, the buggy grips through mud, the fin car
-// drifts forever: pick the shape that matches the circuit.
+// drifts forever, the hover skiff floats over shoulders: pick the shape
+// that matches the circuit. Tyres wear with drift and scrapes; pit to reset.
 
 export const CAR_DEFS = [
   { id: 'wedge', name: 'Dart Wedge', silhouette: 'wedge', color: '#e8443a', accent: '#ffd9d4',
@@ -27,6 +28,18 @@ export const CAR_DEFS = [
   { id: 'hauler', name: 'Crane Hauler', silhouette: 'hauler', color: '#e8e3d9', accent: '#3a3f4a',
     blurb: 'Dockyard hauler with a crane arm — slow, planted, kind.',
     topSpeed: 72, accel: 56, grip: 88, brake: 90, drift: 40 },
+  { id: 'kart', name: 'Dock Kart', silhouette: 'kart', color: '#ffd23c', accent: '#5e4a12',
+    blurb: 'Tiny kart, giant nerve — brakes latest of all.',
+    topSpeed: 78, accel: 86, grip: 74, brake: 92, drift: 82 },
+  { id: 'trike', name: 'Tide Trike', silhouette: 'trike', color: '#4ad2ff', accent: '#0c3a4e',
+    blurb: 'Three wheels, one plan: slide every flooded bend.',
+    topSpeed: 82, accel: 78, grip: 60, brake: 70, drift: 90 },
+  { id: 'hover', name: 'Hover Skiff', silhouette: 'hover', color: '#8dff9a', accent: '#123a22',
+    blurb: 'Floats over shoulders — grip everywhere, drifts nowhere.',
+    topSpeed: 88, accel: 72, grip: 96, brake: 74, drift: 30 },
+  { id: 'lantern', name: 'Lantern Racer', silhouette: 'lantern', color: '#ff8c42', accent: '#ffe9c9',
+    blurb: 'Lantern-lit night special — balanced and brave.',
+    topSpeed: 85, accel: 76, grip: 72, brake: 80, drift: 68 },
 ];
 
 export function carCount() { return CAR_DEFS.length; }
@@ -39,7 +52,10 @@ export function makeCarState(def, x, y, angle, isPlayer) {
     slipstream: 0, scraping: false, isPlayer: !!isPlayer,
     trackIndex: 0, progress: 0, totalProgress: 0, lap: 1,
     lapStart: 0, bestLap: Infinity, lastLap: 0, finished: false, finishTime: 0,
-    nextCheckpoint: 1, apexBonuses: 0, name: def.name,
+    nextCheckpoint: 1, apexBonuses: 0, name: def.name, position: 1,
+    tyreWear: 0, pitStops: 0, eliminated: false,
+    sector: 0, sectorStart: 0, sectorTimes: [0, 0, 0], bestSectors: [Infinity, Infinity, Infinity],
+    driftScore: 0, driftChain: 0,
   };
 }
 
@@ -52,12 +68,21 @@ function rotateToward(current, target, maxStep) {
   return current + d;
 }
 
-export function stepCarPhysics(car, input, dt, surface) {
+export function gearForSpeed(kmh) {
+  if (kmh <= 0) return 'N';
+  return String(Math.min(7, 1 + Math.floor(kmh / 38)));
+}
+
+export function tyreGripFactor(car) {
+  return 1 - Math.min(0.38, car.tyreWear * 0.38);
+}
+
+export function stepCarPhysics(car, input, dt, surface, weatherGrip) {
   const def = car.def;
   const topSpeed = def.topSpeed * 3.4 * (car.boostTime > 0 ? 1.28 : 1) * (1 + car.slipstream * 0.09);
   const accelRate = def.accel * 3.1;
   const brakeRate = def.brake * 4.6;
-  const gripBase = (0.55 + def.grip / 140) * (surface ? surface.grip : 1);
+  const gripBase = (0.55 + def.grip / 140) * (surface ? surface.grip : 1) * tyreGripFactor(car) * (weatherGrip || 1);
 
   const forwardX = Math.cos(car.angle), forwardY = Math.sin(car.angle);
   let forwardSpeed = car.vx * forwardX + car.vy * forwardY;
@@ -67,13 +92,19 @@ export function stepCarPhysics(car, input, dt, surface) {
   car.drifting = wantDrift;
   if (wantDrift) {
     car.driftCharge = Math.min(1, car.driftCharge + dt * (0.35 + def.drift / 130));
+    car.driftChain += dt;
+    car.driftScore += dt * Math.abs(forwardSpeed) * 0.06 * (1 + car.driftChain * 0.15);
+    car.tyreWear = Math.min(1, car.tyreWear + dt * 0.022);
   } else if (car.driftCharge > 0.25) {
     car.boostTime = Math.max(car.boostTime, car.driftCharge * 1.1);
     car.driftCharge = 0;
+    car.driftChain = 0;
   } else {
     car.driftCharge = Math.max(0, car.driftCharge - dt * 0.8);
+    car.driftChain = 0;
   }
   if (car.boostTime > 0) car.boostTime -= dt;
+  if (car.scraping) car.tyreWear = Math.min(1, car.tyreWear + dt * 0.05);
 
   if (input.throttle > 0) forwardSpeed += accelRate * input.throttle * dt;
   if (input.brake > 0) {
@@ -81,7 +112,7 @@ export function stepCarPhysics(car, input, dt, surface) {
     else forwardSpeed = Math.max(-70, forwardSpeed - accelRate * 0.55 * input.brake * dt);
   }
 
-  const steerAuthority = 2.35 * (0.6 + def.grip / 160) * (wantDrift ? 1.45 : 1);
+  const steerAuthority = 2.35 * (0.6 + def.grip / 160) * (wantDrift ? 1.45 : 1) * tyreGripFactor(car);
   const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 130);
   car.angle += input.steer * steerAuthority * speedFactor * dt * (forwardSpeed < 0 ? -1 : 1);
   car.steerVisual = rotateToward(car.steerVisual, input.steer * 0.5, dt * 6);
