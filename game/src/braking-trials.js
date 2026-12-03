@@ -1,24 +1,26 @@
-// braking-trials.js — twenty-four short challenges about one skill:
-// braking early. Boards read 150, 100, 50; stop in the box, or clip the
-// apex inside the target window, and the trial grades your nerve.
+// braking-trials.js — thirty-six short challenges about one skill:
+// braking early. Boards read 150, 100, 50; stop in the box, clip the apex
+// inside the target window, save a late brake, or drift to a stop — six
+// trial kinds across six tiers from gentle to brutal.
 
-export const TRIAL_KINDS = ['stop-box', 'apex-window', 'late-save', 'drift-stop'];
+export const TRIAL_KINDS = ['stop-box', 'apex-window', 'late-save', 'drift-stop', 'wet-apex', 'night-stop'];
+export const TRIAL_COUNT = 36;
 
 export function buildBrakeTrials(circuit) {
   const trials = [];
   const zones = circuit.brakingZones.length ? circuit.brakingZones : [{ apexS: circuit.length * 0.3, strength: 0.6 }];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < TRIAL_COUNT; i++) {
     const zone = zones[i % zones.length];
     const kind = TRIAL_KINDS[i % TRIAL_KINDS.length];
-    const tier = Math.floor(i / 6); // 0 gentle .. 3 brutal
+    const tier = Math.floor(i / 6); // 0 gentle .. 5 brutal
     trials.push({
       number: i + 1,
       kind,
       apexS: zone.apexS,
-      startS: (zone.apexS - 620 - tier * 60 + circuit.length) % circuit.length,
-      targetSpeed: Math.max(52, 150 - tier * 22 - (i % 3) * 9),
-      window: Math.max(16, 44 - tier * 7),
-      passScore: 55 + tier * 8,
+      startS: (zone.apexS - 620 - tier * 55 + circuit.length) % circuit.length,
+      targetSpeed: Math.max(48, 155 - tier * 18 - (i % 3) * 8),
+      window: Math.max(14, 46 - tier * 6),
+      passScore: 52 + tier * 7,
       title: trialTitle(kind, i + 1),
       hint: trialHint(kind),
     });
@@ -30,6 +32,7 @@ function trialTitle(kind, n) {
   const names = {
     'stop-box': 'Stop in the Box', 'apex-window': 'Apex Window',
     'late-save': 'Late Save', 'drift-stop': 'Drift and Stop',
+    'wet-apex': 'Wet Apex', 'night-stop': 'Night Stop',
   };
   return 'Trial ' + n + ' — ' + names[kind];
 }
@@ -40,6 +43,8 @@ function trialHint(kind) {
     'apex-window': 'Cross the apex inside the speed window. Early beats brave.',
     'late-save': 'Full speed to the 50 board, then save it without scraping.',
     'drift-stop': 'Drift the bend, then stop on the line. Style counts.',
+    'wet-apex': 'Rain grip: brake a full board earlier than dry.',
+    'night-stop': 'Headlights only: read the boards, trust the glow.',
   };
   return hints[kind];
 }
@@ -58,7 +63,7 @@ export function scoreTrialMoment(run, car, circuit) {
   if (car.drifting) run.drifted = true;
   if (run.brakedAt == null && speed > 40) run._seenSpeed = speed;
 
-  if (trial.kind === 'apex-window' || trial.kind === 'late-save') {
+  if (trial.kind === 'apex-window' || trial.kind === 'late-save' || trial.kind === 'wet-apex') {
     if (Math.abs(d) < 20 && run.apexSpeed == null) {
       run.apexSpeed = speed;
       const err = Math.abs(speed - trial.targetSpeed);
